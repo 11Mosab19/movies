@@ -1,18 +1,26 @@
 package handlers
 
 import (
+	"context"
 	"io"
 	"movies/apperrors"
 	"movies/dto"
-	"movies/services"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
 
+type ActorServiceInterface interface {
+	AddActor(ctx context.Context, actorData dto.AddActorReq, image io.Reader) error
+	GetActorById(ctx context.Context, actorID int) (dto.ActorDetailsResponse, error)
+	GetActorByName(ctx context.Context, actorName string) ([]dto.ActorSummaryResponse, error)
+	UpdateActor(ctx context.Context, actorID int, actorUpdateData dto.UpdateActorReq, image io.Reader) error
+	DeleteActor(ctx context.Context, actorID int) error
+}
+
 type ActorHandler struct {
-	AS *services.ActorService
+	AS ActorServiceInterface
 }
 
 func (AH *ActorHandler) AddActor(c *gin.Context) {

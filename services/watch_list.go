@@ -4,11 +4,18 @@ import (
 	"context"
 	"movies/apperrors"
 	"movies/dto"
-	"movies/repositories"
+	"movies/models"
 )
 
+type WatchListRepository interface {
+	AddMovieToWatchList(ctx context.Context, movieID int, userID int) error
+	SetWatchListStatus(ctx context.Context, userID int, movieID int, status string) error
+	RemoveMovieFromWatchList(ctx context.Context, userID int, movieID int) error
+	GetWatchListMovies(ctx context.Context, userID int) ([]models.WatchListMovie, error)
+}
+
 type WatchListService struct {
-	WlR *repositories.WatchListRepo
+	WlR WatchListRepository
 }
 
 func (WlS *WatchListService) AddMovieToWatchList(ctx context.Context, movieID int, userId int) error {

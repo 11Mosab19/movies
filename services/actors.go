@@ -8,14 +8,21 @@ import (
 	"movies/apperrors"
 	"movies/dto"
 	"movies/models"
-	"movies/repositories"
 	"movies/util"
 	"time"
 )
 
+type ActorRepository interface {
+	AddActor(ctx context.Context, actor models.Actor) error
+	GetActorById(ctx context.Context, actorID int) (models.ActorWithMovies, error)
+	GetActorByName(ctx context.Context, actorName string) ([]models.ActorSummary, error)
+	DeleteActor(ctx context.Context, actorID int) error
+	UpdateActor(ctx context.Context, actorID int, fields map[string]interface{}) error
+}
+
 type ActorService struct {
-	AR *repositories.ActorRepo
-	CS *CloudinaryService
+	AR ActorRepository
+	CS ImageStorage
 }
 
 func (AS *ActorService) AddActor(ctx context.Context, ActorData dto.AddActorReq, image io.Reader) error {

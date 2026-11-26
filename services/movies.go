@@ -40,7 +40,7 @@ type MovieRepository interface {
 
 type MovieService struct {
 	MR MovieRepository
-	CS *CloudinaryService
+	CS ImageStorage
 }
 
 func (MS *MovieService) AddMovie(ctx context.Context, MovieData dto.MovieReq, image io.Reader) error {

@@ -1,14 +1,20 @@
 package routes
 
 import (
-	"movies/handlers"
 	"movies/middlewares"
 
 	"github.com/gin-gonic/gin"
 )
 
+type AuthRouteHandler interface {
+	Register(c *gin.Context)
+	Login(c *gin.Context)
+	Refresh(c *gin.Context)
+	Logout(c *gin.Context)
+}
+
 // RegisterAuthRoutes attaches the authentication endpoints to the root router.
-func RegisterAuthRoutes(router gin.IRoutes, authHandler *handlers.AuthHandler, limiters middlewares.AuthRateLimiters) {
+func RegisterAuthRoutes(router gin.IRoutes, authHandler AuthRouteHandler, limiters middlewares.AuthRateLimiters) {
 	if limiters.Register != nil {
 		router.POST("/auth/register", limiters.Register, authHandler.Register)
 	} else {

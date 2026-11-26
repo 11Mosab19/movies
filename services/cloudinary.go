@@ -14,6 +14,11 @@ import (
 	"github.com/joho/godotenv"
 )
 
+type ImageStorage interface {
+	UploadImage(ctx context.Context, image io.Reader, folder string) (UploadedImage, error)
+	DeleteImage(ctx context.Context, publicID string) error
+}
+
 type CloudinaryService struct {
 	Client *cloudinary.Cloudinary
 }

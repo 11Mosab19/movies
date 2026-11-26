@@ -1,18 +1,25 @@
 package handlers
 
 import (
+	"context"
 	"movies/apperrors"
 	"movies/dto"
 	"movies/middlewares"
-	"movies/services"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
 
+type WatchListServiceInterface interface {
+	AddMovieToWatchList(ctx context.Context, movieID int, userID int) error
+	GetWatchListMovies(ctx context.Context, userID int) ([]dto.WatchListMovieResponse, error)
+	RemoveMovieFromWatchList(ctx context.Context, userID int, movieID int) error
+	SetWatchListStatus(ctx context.Context, userID int, movieID int, status string) error
+}
+
 type WatchListHandler struct {
-	WlS *services.WatchListService
+	WlS WatchListServiceInterface
 }
 
 // route => movie/:id/watchlist

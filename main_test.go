@@ -1,8 +1,43 @@
 package main
 
 import (
+	"movies/handlers"
+	"movies/middlewares"
+	"movies/repositories"
+	"movies/routes"
+	"movies/services"
 	"testing"
 	"time"
+)
+
+// Compile-time checks guaranteeing all concrete implementations satisfy their layer interfaces.
+var (
+	_ services.AuthRepository       = (*repositories.AuthRepo)(nil)
+	_ services.UserLookupRepository = (*repositories.UserRepo)(nil)
+	_ services.UserRepository       = (*repositories.UserRepo)(nil)
+	_ services.MovieRepository      = (*repositories.MoviesRepo)(nil)
+	_ services.ActorRepository      = (*repositories.ActorRepo)(nil)
+	_ services.ReviewRepository     = (*repositories.ReviewRepo)(nil)
+	_ services.WatchListRepository  = (*repositories.WatchListRepo)(nil)
+	_ services.ImageStorage         = (*services.CloudinaryService)(nil)
+
+	_ middlewares.TokenVerifier = (*services.AuthService)(nil)
+
+	_ handlers.AuthServiceInterface      = (*services.AuthService)(nil)
+	_ handlers.AuthUserServiceInterface  = (*services.UserService)(nil)
+	_ handlers.UserServiceInterface      = (*services.UserService)(nil)
+	_ handlers.MovieServiceInterface     = (*services.MovieService)(nil)
+	_ handlers.ActorServiceInterface     = (*services.ActorService)(nil)
+	_ handlers.ReviewServiceInterface    = (*services.ReviewService)(nil)
+	_ handlers.WatchListServiceInterface = (*services.WatchListService)(nil)
+
+	_ routes.AuthRouteMiddleware   = (*middlewares.AuthMiddleware)(nil)
+	_ routes.AuthRouteHandler      = (*handlers.AuthHandler)(nil)
+	_ routes.UserRouteHandler      = (*handlers.UserHandler)(nil)
+	_ routes.MovieRouteHandler     = (*handlers.MovieHandler)(nil)
+	_ routes.ActorRouteHandler     = (*handlers.ActorHandler)(nil)
+	_ routes.ReviewRouteHandler    = (*handlers.ReviewHandler)(nil)
+	_ routes.WatchListRouteHandler = (*handlers.WatchListHandler)(nil)
 )
 
 func TestLoadServerTimeoutsFromEnv(t *testing.T) {

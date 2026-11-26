@@ -1,18 +1,24 @@
 package handlers
 
 import (
+	"context"
 	"movies/apperrors"
 	"movies/dto"
 	"movies/middlewares"
-	"movies/services"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
 
+type UserServiceInterface interface {
+	GetUserProfile(ctx context.Context, userID int) (dto.UserProfileResponse, error)
+	UpdateUserData(ctx context.Context, updateUserData dto.UpdateUserRequest, userID int) error
+	DeleteUser(ctx context.Context, userID int, request dto.DeleteUserReq) error
+}
+
 type UserHandler struct {
-	US *services.UserService
+	US UserServiceInterface
 }
 
 func (UH *UserHandler) GetUserProfile(c *gin.Context) {
