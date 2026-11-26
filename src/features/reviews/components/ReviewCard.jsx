@@ -1,30 +1,34 @@
 import { useState } from 'react';
 import { Button } from '../../../shared/components/Button.jsx';
 import { RatingBadge } from '../../../shared/components/RatingBadge.jsx';
-import { formatDate, getInitials } from '../../../shared/utils/formatters.js';
+import { getInitials } from '../../../shared/utils/formatters.js';
+
+const RATING_OPTIONS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
 
 export function ReviewCard({
   review,
+  reviewId = null,
   isOwner = false,
   onEdit,
   onDelete,
 }) {
   const [isEditing, setIsEditing] = useState(false);
-  const [rating, setRating] = useState(Number(review.rating) || 5);
-  const [comment, setComment] = useState(review.comment || review.content || '');
+  const [rating, setRating] = useState(Number(review.rating ?? 8));
+  const [reviewText, setReviewText] = useState(review.review || '');
   const [isBusy, setIsBusy] = useState(false);
 
-  const reviewId = review.id ?? review._id;
-  const authorName =
-    review.user?.name || review.author?.name || review.userName || 'Member';
-  const createdAt = formatDate(review.createdAt || review.updatedAt);
+  const authorName = review.user_name || 'Member';
+  const canMutate = Boolean(isOwner && reviewId);
 
   const handleSave = async (event) => {
     event.preventDefault();
-    if (!comment.trim() || !onEdit) return;
+    if (!reviewText.trim() || !onEdit || !reviewId) return;
     setIsBusy(true);
     try {
-      await onEdit(reviewId, { rating, comment: comment.trim() });
+      await onEdit(reviewId, {
+        rating: Number(rating),
+        review: reviewText.trim(),
+      });
       setIsEditing(false);
     } finally {
       setIsBusy(false);
@@ -32,7 +36,7 @@ export function ReviewCard({
   };
 
   const handleDelete = async () => {
-    if (!onDelete) return;
+    if (!onDelete || !reviewId) return;
     setIsBusy(true);
     try {
       await onDelete(reviewId);
@@ -50,20 +54,21 @@ export function ReviewCard({
           </div>
           <div>
             <p className="text-sm font-semibold text-[#F3F1EC]">{authorName}</p>
-            {createdAt && (
-              <p className="text-xs text-[#9AA3B2]">{createdAt}</p>
-            )}
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <RatingBadge rating={review.rating} />
-          {isOwner && !isEditing && (
+          <RatingBadge rating={review.rating} allowZero />
+          {canMutate && !isEditing && (
             <>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setIsEditing(true)}
+                onClick={() => {
+                  setRating(Number(review.rating ?? 8));
+                  setReviewText(review.review || '');
+                  setIsEditing(true);
+                }}
                 disabled={isBusy}
               >
                 Edit
@@ -92,17 +97,17 @@ export function ReviewCard({
               onChange={(event) => setRating(Number(event.target.value))}
               className="rounded-md border border-[#262B36] bg-[#11141A] px-2.5 py-1 text-sm text-[#F3F1EC]"
             >
-              {[5, 4, 3, 2, 1].map((value) => (
+              {RATING_OPTIONS.map((value) => (
                 <option key={value} value={value}>
-                  {value} / 5
+                  {value} / 10
                 </option>
               ))}
             </select>
           </div>
           <textarea
             rows={3}
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
+            value={reviewText}
+            onChange={(event) => setReviewText(event.target.value)}
             className="w-full rounded-lg border border-[#262B36] bg-[#11141A] p-3 text-sm text-[#F3F1EC] focus:border-[#E5A93B] focus:outline-none"
           />
           <div className="flex justify-end gap-2">
@@ -121,7 +126,7 @@ export function ReviewCard({
         </form>
       ) : (
         <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#D4D8E0]">
-          {review.comment || review.content}
+          {review.review}
         </p>
       )}
     </article>

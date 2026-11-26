@@ -1,36 +1,36 @@
 import api from '../../../services/axios.js';
-import { WATCHLIST_STATUS } from '../../../shared/utils/constants.js';
+import {
+  WATCHLIST_ENDPOINTS,
+  WATCHLIST_STATUS,
+} from '../../../shared/utils/constants.js';
 
-function normalizeWatchlist(payload) {
-  const source = payload?.data ?? payload;
-  if (Array.isArray(source)) return source;
-  if (Array.isArray(source?.items)) return source.items;
-  if (Array.isArray(source?.watchlist)) return source.watchlist;
-  return [];
-}
-
-function normalizeWatchlistItem(payload) {
-  const source = payload?.data ?? payload;
-  return source?.item ?? source;
+export function mapWatchlistItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  return {
+    movie_id: item.movie_id,
+    title: item.title ?? '',
+    poster_url: item.poster_url ?? '',
+    set_at: item.set_at ?? null,
+    status: item.status ?? WATCHLIST_STATUS.LISTED,
+  };
 }
 
 export const watchlistApi = {
   async getWatchlist(config = {}) {
-    const { data } = await api.get('/watchlist', config);
-    return normalizeWatchlist(data);
+    const { data } = await api.get(WATCHLIST_ENDPOINTS.ME, config);
+    if (!Array.isArray(data)) return [];
+    return data.map(mapWatchlistItem).filter(Boolean);
   },
 
-  async addToWatchlist(movieId, status = WATCHLIST_STATUS.WANT_TO_WATCH) {
-    const { data } = await api.post('/watchlist', { movieId, status });
-    return normalizeWatchlistItem(data);
+  async addToWatchlist(movieId) {
+    await api.post(WATCHLIST_ENDPOINTS.byMovieId(movieId));
   },
 
   async updateStatus(movieId, status) {
-    const { data } = await api.patch(`/watchlist/${movieId}`, { status });
-    return normalizeWatchlistItem(data);
+    await api.patch(WATCHLIST_ENDPOINTS.byMovieId(movieId), { status });
   },
 
   async removeFromWatchlist(movieId) {
-    await api.delete(`/watchlist/${movieId}`);
+    await api.delete(WATCHLIST_ENDPOINTS.byMovieId(movieId));
   },
 };

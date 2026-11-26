@@ -3,9 +3,11 @@ import { Button } from '../../../shared/components/Button.jsx';
 import { ErrorMessage } from '../../../shared/components/ErrorMessage.jsx';
 import { extractErrorMessage } from '../../../shared/utils/formatters.js';
 
+const RATING_SCALE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
 export function ReviewForm({ onSubmit }) {
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
+  const [rating, setRating] = useState(8);
+  const [reviewText, setReviewText] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -13,16 +15,19 @@ export function ReviewForm({ onSubmit }) {
     event.preventDefault();
     setError('');
 
-    if (comment.trim().length < 3) {
-      setError('Write at least a few words before posting your review.');
+    if (!reviewText.trim()) {
+      setError('Write a review before posting.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      await onSubmit({ rating, comment: comment.trim() });
-      setComment('');
-      setRating(5);
+      await onSubmit({
+        rating: Number(rating),
+        review: reviewText.trim(),
+      });
+      setReviewText('');
+      setRating(8);
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not post review.'));
     } finally {
@@ -43,33 +48,30 @@ export function ReviewForm({ onSubmit }) {
         </div>
       )}
 
-      <div className="mt-4 flex items-center gap-3">
-        <span className="text-sm text-[#9AA3B2]">Your rating</span>
-        <div className="flex items-center gap-1" role="radiogroup" aria-label="Rating">
-          {[1, 2, 3, 4, 5].map((value) => {
-            const active = value <= rating;
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <span className="text-sm text-[#9AA3B2]">Your rating (0–10)</span>
+        <div
+          className="flex flex-wrap items-center gap-1"
+          role="radiogroup"
+          aria-label="Rating out of 10"
+        >
+          {RATING_SCALE.map((value) => {
+            const active = rating === value;
             return (
               <button
                 key={value}
                 type="button"
                 role="radio"
-                aria-checked={rating === value}
-                aria-label={`${value} out of 5 stars`}
+                aria-checked={active}
+                aria-label={`${value} out of 10`}
                 onClick={() => setRating(value)}
-                className={`rounded p-1 transition-colors ${
+                className={`h-7 min-w-7 rounded px-1.5 text-xs font-medium transition-colors ${
                   active
-                    ? 'text-[#E5A93B]'
-                    : 'text-[#4B5364] hover:text-[#9AA3B2]'
+                    ? 'bg-[#E5A93B] text-[#0F1115]'
+                    : 'border border-[#262B36] bg-[#11141A] text-[#9AA3B2] hover:text-[#F3F1EC]'
                 }`}
               >
-                <svg
-                  className="h-5 w-5"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M12 2.5l2.93 5.94 6.56.95-4.74 4.62 1.12 6.53L12 17.45l-5.87 3.09 1.12-6.53L2.51 9.39l6.56-.95L12 2.5z" />
-                </svg>
+                {value}
               </button>
             );
           })}
@@ -77,23 +79,23 @@ export function ReviewForm({ onSubmit }) {
       </div>
 
       <div className="mt-3">
-        <label htmlFor="review-comment" className="sr-only">
-          Review comment
+        <label htmlFor="review-text" className="sr-only">
+          Review
         </label>
         <textarea
-          id="review-comment"
+          id="review-text"
           rows={3}
           maxLength={1200}
           placeholder="Share what stood out about the film…"
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
+          value={reviewText}
+          onChange={(event) => setReviewText(event.target.value)}
           className="w-full rounded-lg border border-[#262B36] bg-[#11141A] p-3 text-sm text-[#F3F1EC] placeholder:text-[#687182] focus:border-[#E5A93B] focus:outline-none"
         />
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-4">
         <span className="text-xs text-[#9AA3B2]">
-          {comment.length} / 1200
+          {reviewText.length} / 1200
         </span>
         <Button type="submit" size="sm" isLoading={isSubmitting}>
           Post review

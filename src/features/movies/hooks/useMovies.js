@@ -1,21 +1,27 @@
 import axios from 'axios';
 import { useCallback, useEffect, useState } from 'react';
 import { extractErrorMessage } from '../../../shared/utils/formatters.js';
-import { moviesApi } from '../api/moviesApi.js';
+import {
+  DEFAULT_MOVIES_LIMIT,
+  DEFAULT_MOVIES_PAGE,
+  moviesApi,
+} from '../api/moviesApi.js';
+
+const INITIAL_PAGINATION = {
+  page: DEFAULT_MOVIES_PAGE,
+  limit: DEFAULT_MOVIES_LIMIT,
+  total: 0,
+  total_pages: 0,
+};
 
 export function useMovies({
   search = '',
-  genre = '',
-  sort = 'newest',
-  page = 1,
-  limit = 20,
+  category = '',
+  page = DEFAULT_MOVIES_PAGE,
+  limit = DEFAULT_MOVIES_LIMIT,
 } = {}) {
   const [movies, setMovies] = useState([]);
-  const [pagination, setPagination] = useState({
-    total: 0,
-    page: 1,
-    totalPages: 1,
-  });
+  const [pagination, setPagination] = useState(INITIAL_PAGINATION);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
@@ -32,15 +38,11 @@ export function useMovies({
       setError('');
       try {
         const result = await moviesApi.getMovies(
-          { search, genre, sort, page, limit },
+          { search, category, page, limit },
           { signal: controller.signal }
         );
-        setMovies(result.items);
-        setPagination({
-          total: result.total,
-          page: result.page,
-          totalPages: result.totalPages,
-        });
+        setMovies(result.movies);
+        setPagination(result.pagination);
       } catch (err) {
         if (axios.isCancel(err) || err?.name === 'CanceledError') return;
         setError(extractErrorMessage(err, 'Could not load movies.'));
@@ -53,7 +55,7 @@ export function useMovies({
 
     loadMovies();
     return () => controller.abort();
-  }, [search, genre, sort, page, limit, refreshTick]);
+  }, [search, category, page, limit, refreshTick]);
 
   return {
     movies,

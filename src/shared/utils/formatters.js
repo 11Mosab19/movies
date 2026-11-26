@@ -22,9 +22,19 @@ export function formatDate(value) {
   }).format(date);
 }
 
-export function formatRating(value) {
+export function formatYear(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return String(date.getUTCFullYear());
+}
+
+export function formatRating(value, { allowZero = false } = {}) {
+  if (value === null || value === undefined || value === '') return '—';
   const numeric = Number(value);
-  if (!Number.isFinite(numeric) || numeric <= 0) return '—';
+  if (!Number.isFinite(numeric)) return '—';
+  if (!allowZero && numeric <= 0) return '—';
+  if (numeric < 0) return '—';
   return numeric.toFixed(1);
 }
 
@@ -65,10 +75,22 @@ export function extractErrorMessage(error, fallback = 'Something went wrong.') {
   if (!error) return fallback;
   if (typeof error === 'string') return error;
 
+  const status = error?.response?.status;
   const apiMessage =
     error?.response?.data?.message ||
     error?.response?.data?.error ||
     error?.userMessage;
+
+  if (typeof status === 'number' && status >= 500) {
+    if (
+      typeof apiMessage === 'string' &&
+      apiMessage.trim() &&
+      apiMessage.trim().toLowerCase() === 'internal server error'
+    ) {
+      return 'Internal server error. Please try again later.';
+    }
+    return 'Server error. Please try again later.';
+  }
 
   if (typeof apiMessage === 'string' && apiMessage.trim()) {
     return apiMessage;

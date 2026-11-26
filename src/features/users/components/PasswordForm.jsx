@@ -21,8 +21,8 @@ export function PasswordForm({ onChangePassword }) {
       setError('Enter your current password.');
       return;
     }
-    if (newPassword.length < 8) {
-      setError('New password must be at least 8 characters.');
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      setError('New password must be between 8 and 72 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -32,7 +32,10 @@ export function PasswordForm({ onChangePassword }) {
 
     setIsSaving(true);
     try {
-      await onChangePassword({ currentPassword, newPassword });
+      await onChangePassword({
+        old_password: currentPassword,
+        new_password: newPassword,
+      });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');

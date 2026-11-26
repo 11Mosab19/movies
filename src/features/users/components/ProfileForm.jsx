@@ -2,15 +2,14 @@ import { useState } from 'react';
 import { Button } from '../../../shared/components/Button.jsx';
 import { ErrorMessage } from '../../../shared/components/ErrorMessage.jsx';
 import { Input } from '../../../shared/components/Input.jsx';
-import {
-  extractErrorMessage,
-  isSafeHttpUrl,
-} from '../../../shared/utils/formatters.js';
+import { extractErrorMessage } from '../../../shared/utils/formatters.js';
 
 export function ProfileForm({ profile, onSave }) {
-  const [name, setName] = useState(profile?.name || '');
-  const [bio, setBio] = useState(profile?.bio || '');
-  const [avatarUrl, setAvatarUrl] = useState(profile?.avatarUrl || '');
+  const initialFullName = profile?.full_name || profile?.name || '';
+  const initialEmail = profile?.email || '';
+
+  const [fullName, setFullName] = useState(initialFullName);
+  const [email, setEmail] = useState(initialEmail);
   const [fieldError, setFieldError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -22,23 +21,28 @@ export function ProfileForm({ profile, onSave }) {
     setSubmitError('');
     setSuccessMessage('');
 
-    if (!name.trim()) {
-      setFieldError('Display name is required.');
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedName) {
+      setFieldError('Full name is required.');
       return;
     }
 
-    if (avatarUrl.trim() && !isSafeHttpUrl(avatarUrl.trim())) {
-      setFieldError('Avatar URL must start with http:// or https://.');
-      return;
+    const payload = {};
+    if (trimmedName !== initialFullName) {
+      payload.full_name = trimmedName;
+    }
+    if (trimmedEmail && trimmedEmail !== initialEmail) {
+      payload.email = trimmedEmail;
+    }
+    if (Object.keys(payload).length === 0) {
+      payload.full_name = trimmedName;
     }
 
     setIsSaving(true);
     try {
-      await onSave({
-        name: name.trim(),
-        bio: bio.trim(),
-        avatarUrl: avatarUrl.trim(),
-      });
+      await onSave(payload);
       setSuccessMessage('Profile updated.');
     } catch (err) {
       setSubmitError(extractErrorMessage(err, 'Could not update profile.'));
@@ -68,48 +72,25 @@ export function ProfileForm({ profile, onSave }) {
       )}
 
       <Input
-        label="Display name"
+        label="Full name"
         type="text"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        error={fieldError && !avatarUrl.trim() ? fieldError : ''}
+        value={fullName}
+        onChange={(event) => setFullName(event.target.value)}
+        error={fieldError}
       />
 
       <Input
         label="Email"
         type="email"
-        value={profile?.email || ''}
-        disabled
-        hint="Email address cannot be changed here."
-      />
-
-      <Input
-        label="Avatar URL"
-        type="url"
-        placeholder="https://example.com/avatar.jpg"
-        value={avatarUrl}
-        onChange={(event) => setAvatarUrl(event.target.value)}
-        error={
-          fieldError && avatarUrl.trim() && !isSafeHttpUrl(avatarUrl.trim())
-            ? fieldError
-            : ''
+        placeholder="you@example.com"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        hint={
+          initialEmail
+            ? 'Leave unchanged to keep your current email.'
+            : 'Optional: enter a new email to update.'
         }
       />
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="profile-bio" className="text-sm font-medium text-[#F3F1EC]">
-          Bio
-        </label>
-        <textarea
-          id="profile-bio"
-          rows={3}
-          maxLength={400}
-          placeholder="Favorite directors, genres, or cinema notes…"
-          value={bio}
-          onChange={(event) => setBio(event.target.value)}
-          className="w-full rounded-lg border border-[#262B36] bg-[#11141A] p-3 text-sm text-[#F3F1EC] placeholder:text-[#687182] focus:border-[#E5A93B] focus:outline-none"
-        />
-      </div>
 
       <div className="flex justify-end">
         <Button type="submit" isLoading={isSaving}>

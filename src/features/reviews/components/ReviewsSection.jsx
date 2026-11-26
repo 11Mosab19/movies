@@ -4,6 +4,7 @@ import { ErrorMessage } from '../../../shared/components/ErrorMessage.jsx';
 import { Loader } from '../../../shared/components/Loader.jsx';
 import { ROUTES } from '../../../shared/utils/constants.js';
 import { useAuth } from '../../auth/hooks/useAuth.js';
+import { isReviewOwner } from '../api/reviewsApi.js';
 import { useMovieReviews } from '../hooks/useMovieReviews.js';
 import { ReviewCard } from './ReviewCard.jsx';
 import { ReviewForm } from './ReviewForm.jsx';
@@ -19,8 +20,6 @@ export function ReviewsSection({ movieId }) {
     editReview,
     removeReview,
   } = useMovieReviews(movieId);
-
-  const currentUserId = user?.id ?? user?._id;
 
   return (
     <section className="mt-12 border-t border-[#262B36] pt-8">
@@ -59,18 +58,14 @@ export function ReviewsSection({ movieId }) {
             description="Be the first to leave notes on this film."
           />
         ) : (
-          reviews.map((review) => {
-            const reviewAuthorId =
-              review.user?.id ?? review.user?._id ?? review.userId;
-            const isOwner =
-              Boolean(currentUserId) &&
-              Boolean(reviewAuthorId) &&
-              String(currentUserId) === String(reviewAuthorId);
+          reviews.map((review, index) => {
+            const isOwner = isAuthenticated && isReviewOwner(review, user);
 
             return (
               <ReviewCard
-                key={review.id ?? review._id}
+                key={review.id ?? `${review.user_id}-${index}`}
                 review={review}
+                reviewId={review.id ?? null}
                 isOwner={isOwner}
                 onEdit={editReview}
                 onDelete={removeReview}

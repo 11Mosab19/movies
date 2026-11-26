@@ -1,9 +1,19 @@
+import { Button } from '../../../shared/components/Button.jsx';
 import { EmptyState } from '../../../shared/components/EmptyState.jsx';
 import { ErrorMessage } from '../../../shared/components/ErrorMessage.jsx';
 import { MovieCard } from './MovieCard.jsx';
 
-export function MovieGrid({ movies, isLoading, error, onRetry }) {
-  if (isLoading) {
+export function MovieGrid({
+  movies,
+  isLoading,
+  error,
+  onRetry,
+  hasActiveFilters = false,
+  onClearFilters = null,
+}) {
+  const hasMovies = Array.isArray(movies) && movies.length > 0;
+
+  if (isLoading && !hasMovies) {
     return (
       <div
         className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
@@ -35,19 +45,35 @@ export function MovieGrid({ movies, isLoading, error, onRetry }) {
     );
   }
 
-  if (!movies || movies.length === 0) {
+  if (!hasMovies) {
     return (
       <EmptyState
         title="No movies found"
-        description="No films match your current search or filter settings."
+        description={
+          hasActiveFilters
+            ? 'No films match your current search or category filter.'
+            : 'No films are available yet.'
+        }
+        action={
+          hasActiveFilters && onClearFilters ? (
+            <Button variant="secondary" size="sm" onClick={onClearFilters}>
+              Clear filters
+            </Button>
+          ) : null
+        }
       />
     );
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+    <div
+      aria-busy={isLoading}
+      className={`grid grid-cols-2 gap-4 transition-opacity sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 ${
+        isLoading ? 'opacity-60' : 'opacity-100'
+      }`}
+    >
       {movies.map((movie) => (
-        <MovieCard key={movie.id ?? movie._id} movie={movie} />
+        <MovieCard key={movie.id} movie={movie} />
       ))}
     </div>
   );

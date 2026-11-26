@@ -1,42 +1,34 @@
 import { Link } from 'react-router-dom';
 import { Button } from '../../../shared/components/Button.jsx';
-import { RatingBadge } from '../../../shared/components/RatingBadge.jsx';
+import { MediaImage } from '../../../shared/components/MediaImage.jsx';
 import { WATCHLIST_STATUS } from '../../../shared/utils/constants.js';
-import { isSafeHttpUrl } from '../../../shared/utils/formatters.js';
+import { formatDate } from '../../../shared/utils/formatters.js';
 
 export function WatchlistGrid({ items, onUpdateStatus, onRemove }) {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {items.map((entry) => {
-        const movie = entry.movie || entry;
-        const movieId = movie.id ?? movie._id ?? entry.movieId;
-        const status = entry.status || WATCHLIST_STATUS.WANT_TO_WATCH;
+        const movieId = entry.movie_id;
+        const status = entry.status || WATCHLIST_STATUS.LISTED;
         const isWatched = status === WATCHLIST_STATUS.WATCHED;
-        const safePoster = isSafeHttpUrl(movie.posterUrl || movie.poster)
-          ? movie.posterUrl || movie.poster
-          : null;
+        const addedLabel = formatDate(entry.set_at);
 
         return (
           <article
-            key={entry.id ?? entry._id ?? movieId}
+            key={movieId}
             className="flex gap-4 rounded-xl border border-[#262B36] bg-[#171A21] p-4"
           >
             <Link
               to={`/movies/${movieId}`}
-              className="h-32 w-22 shrink-0 overflow-hidden rounded-lg border border-[#262B36] bg-[#1E222B]"
+              className="h-32 w-22 shrink-0 overflow-hidden rounded-lg border border-[#262B36]"
             >
-              {safePoster ? (
-                <img
-                  src={safePoster}
-                  alt={movie.title || 'Movie poster'}
-                  className="h-full w-full object-cover"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center px-2 text-center text-xs text-[#9AA3B2]">
-                  No poster
-                </div>
-              )}
+              <MediaImage
+                src={entry.poster_url}
+                alt={entry.title || 'Movie poster'}
+                variant="poster"
+                placeholderLabel="No poster"
+                className="h-full w-full"
+              />
             </Link>
 
             <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
@@ -46,17 +38,18 @@ export function WatchlistGrid({ items, onUpdateStatus, onRemove }) {
                     to={`/movies/${movieId}`}
                     className="truncate text-base font-semibold text-[#F3F1EC] hover:text-[#E5A93B]"
                   >
-                    {movie.title || 'Untitled film'}
+                    {entry.title || 'Untitled film'}
                   </Link>
-                  <RatingBadge rating={movie.averageRating ?? movie.rating} />
+                  <span className="shrink-0 rounded border border-[#262B36] bg-[#11141A] px-2 py-0.5 text-[11px] capitalize text-[#9AA3B2]">
+                    {status}
+                  </span>
                 </div>
 
-                <p className="mt-1 text-xs text-[#9AA3B2]">
-                  {movie.releaseYear || 'Year unknown'}
-                  {Array.isArray(movie.genres) && movie.genres.length > 0
-                    ? ` — ${movie.genres.slice(0, 2).join(', ')}`
-                    : ''}
-                </p>
+                {addedLabel && (
+                  <p className="mt-1 text-xs text-[#9AA3B2]">
+                    Added {addedLabel}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -67,7 +60,7 @@ export function WatchlistGrid({ items, onUpdateStatus, onRemove }) {
                     onUpdateStatus(
                       movieId,
                       isWatched
-                        ? WATCHLIST_STATUS.WANT_TO_WATCH
+                        ? WATCHLIST_STATUS.LISTED
                         : WATCHLIST_STATUS.WATCHED
                     )
                   }

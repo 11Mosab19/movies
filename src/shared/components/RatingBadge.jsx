@@ -1,7 +1,7 @@
 import { formatRating } from '../utils/formatters.js';
 
-export function RatingBadge({ rating, className = '' }) {
-  const formatted = formatRating(rating);
+export function RatingBadge({ rating, allowZero = false, className = '' }) {
+  const formatted = formatRating(rating, { allowZero });
 
   return (
     <span

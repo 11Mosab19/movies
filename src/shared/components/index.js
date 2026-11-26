@@ -6,4 +6,5 @@ export { ErrorMessage } from './ErrorMessage.jsx';
 export { Modal } from './Modal.jsx';
 export { RatingBadge } from './RatingBadge.jsx';
 export { ErrorBoundary } from './ErrorBoundary.jsx';
+export { MediaImage } from './MediaImage.jsx';
 export { NotFoundPage } from './NotFoundPage.jsx';

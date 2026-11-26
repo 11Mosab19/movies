@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/hooks/useAuth.js';
 import { watchlistApi } from '../api/watchlistApi.js';
 
 function resolveMovieId(entry) {
-  return entry?.movie?.id ?? entry?.movie?._id ?? entry?.movieId ?? entry?.id;
+  return entry?.movie_id ?? entry?.id;
 }
 
 export function useWatchlist() {
@@ -74,19 +74,20 @@ export function useWatchlist() {
         return false;
       }
 
-      const added = await watchlistApi.addToWatchlist(movieId);
-      setItems((prev) => [added, ...prev]);
+      await watchlistApi.addToWatchlist(movieId);
+      const refreshedList = await watchlistApi.getWatchlist();
+      setItems(refreshedList);
       return true;
     },
     [isInWatchlist]
   );
 
   const updateItemStatus = useCallback(async (movieId, status) => {
-    const updated = await watchlistApi.updateStatus(movieId, status);
+    await watchlistApi.updateStatus(movieId, status);
     setItems((prev) =>
       prev.map((entry) =>
         String(resolveMovieId(entry)) === String(movieId)
-          ? { ...entry, ...updated, status }
+          ? { ...entry, status }
           : entry
       )
     );

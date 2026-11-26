@@ -29,8 +29,8 @@ export function RegisterForm() {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       nextErrors.email = 'Enter a valid email address.';
     }
-    if (password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters.';
+    if (password.length < 8 || password.length > 72) {
+      nextErrors.password = 'Password must be between 8 and 72 characters.';
     }
     if (confirmPassword !== password) {
       nextErrors.confirmPassword = 'Passwords do not match.';
@@ -46,12 +46,25 @@ export function RegisterForm() {
 
     setIsSubmitting(true);
     try {
-      await register({
-        name: name.trim(),
-        email: email.trim(),
+      const normalizedEmail = email.trim();
+      const result = await register({
+        full_name: name.trim(),
+        email: normalizedEmail,
         password,
+        confirmation_password: confirmPassword,
       });
-      navigate(ROUTES.HOME, { replace: true });
+
+      if (result?.hasSession) {
+        navigate(ROUTES.HOME, { replace: true });
+      } else {
+        navigate(ROUTES.LOGIN, {
+          replace: true,
+          state: {
+            registeredEmail: normalizedEmail,
+            notice: 'Account created. Sign in to continue.',
+          },
+        });
+      }
     } catch (error) {
       setSubmitError(
         extractErrorMessage(error, 'Could not create your account.')

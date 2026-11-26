@@ -15,6 +15,7 @@ export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const displayName = user?.full_name || user?.name;
 
   const handleLogout = async () => {
     await logout();
@@ -70,9 +71,9 @@ export function Navbar() {
                 }
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E5A93B]/20 text-xs font-semibold text-[#E5A93B]">
-                  {getInitials(user?.name)}
+                  {getInitials(displayName)}
                 </span>
-                <span>{user?.name || 'Profile'}</span>
+                <span>{displayName || 'Profile'}</span>
               </NavLink>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
                 Sign out
@@ -149,7 +150,7 @@ export function Navbar() {
                   className={getNavLinkClass}
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  Profile ({user?.name || 'Account'})
+                  Profile ({displayName || 'Account'})
                 </NavLink>
                 <Button
                   variant="secondary"

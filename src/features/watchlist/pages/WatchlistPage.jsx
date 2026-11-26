@@ -9,7 +9,7 @@ import { useWatchlist } from '../hooks/useWatchlist.js';
 
 const STATUS_TABS = [
   { id: 'all', label: 'All' },
-  { id: WATCHLIST_STATUS.WANT_TO_WATCH, label: 'Want to watch' },
+  { id: WATCHLIST_STATUS.LISTED, label: 'Listed' },
   { id: WATCHLIST_STATUS.WATCHED, label: 'Watched' },
 ];
 
@@ -21,8 +21,7 @@ export function WatchlistPage() {
   const filteredItems = useMemo(() => {
     if (activeTab === 'all') return items;
     return items.filter(
-      (entry) =>
-        (entry.status || WATCHLIST_STATUS.WANT_TO_WATCH) === activeTab
+      (entry) => (entry.status || WATCHLIST_STATUS.LISTED) === activeTab
     );
   }, [items, activeTab]);
 

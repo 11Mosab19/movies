@@ -1,4 +1,14 @@
-export { moviesApi } from './api/moviesApi.js';
+export {
+  moviesApi,
+  DEFAULT_MOVIES_LIMIT,
+  DEFAULT_MOVIES_PAGE,
+  mapHomeResponse,
+  mapMovieDetails,
+  mapMovieSummary,
+  mapPaginatedMoviesResponse,
+  mapPopularMovie,
+} from './api/moviesApi.js';
+export { useHome } from './hooks/useHome.js';
 export { useMovies } from './hooks/useMovies.js';
 export { useMovieDetails } from './hooks/useMovieDetails.js';
 export { MovieCard } from './components/MovieCard.jsx';

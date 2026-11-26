@@ -15,7 +15,10 @@ export function LoginForm() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(
+    () => location.state?.registeredEmail || ''
+  );
+  const notice = location.state?.notice || '';
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -60,6 +63,15 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      {notice && !submitError && (
+        <p
+          role="status"
+          className="rounded-lg border border-[#4CAF7D]/40 bg-[#4CAF7D]/10 px-3.5 py-2 text-sm text-[#89D9AE]"
+        >
+          {notice}
+        </p>
+      )}
+
       {submitError && (
         <ErrorMessage title="Unable to sign in" message={submitError} />
       )}

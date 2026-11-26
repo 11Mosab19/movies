@@ -1,46 +1,58 @@
 import { useState } from 'react';
 import { Button } from '../../../shared/components/Button.jsx';
 import { useDebounce } from '../../../shared/hooks/useDebounce.js';
+import { DEFAULT_MOVIES_LIMIT } from '../api/moviesApi.js';
 import { MovieFilters } from '../components/MovieFilters.jsx';
 import { MovieGrid } from '../components/MovieGrid.jsx';
+import {
+  buildMoviesFilterKey,
+  getNextPageNumber,
+  getPreviousPageNumber,
+  hasVisiblePagination,
+  resolveActivePage,
+} from '../hooks/moviesQuery.js';
 import { useMovies } from '../hooks/useMovies.js';
 
 export function MoviesPage() {
   const [search, setSearch] = useState('');
-  const [genre, setGenre] = useState('');
-  const [sort, setSort] = useState('newest');
-  const [page, setPage] = useState(1);
+  const [category, setCategory] = useState('');
 
   const debouncedSearch = useDebounce(search, 350);
+  const filterKey = buildMoviesFilterKey(debouncedSearch, category);
+  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
+  const currentPage = resolveActivePage(pageState, filterKey);
 
   const { movies, pagination, isLoading, error, refetch } = useMovies({
     search: debouncedSearch,
-    genre,
-    sort,
-    page,
+    category,
+    page: currentPage,
+    limit: DEFAULT_MOVIES_LIMIT,
   });
-
-  const handleSearchChange = (value) => {
-    setSearch(value);
-    setPage(1);
-  };
-
-  const handleGenreChange = (value) => {
-    setGenre(value);
-    setPage(1);
-  };
-
-  const handleSortChange = (value) => {
-    setSort(value);
-    setPage(1);
-  };
 
   const handleReset = () => {
     setSearch('');
-    setGenre('');
-    setSort('newest');
-    setPage(1);
+    setCategory('');
+    setPageState({ key: buildMoviesFilterKey('', ''), page: 1 });
   };
+
+  const handlePreviousPage = () => {
+    if (currentPage <= 1 || isLoading) return;
+    setPageState({
+      key: filterKey,
+      page: getPreviousPageNumber(currentPage),
+    });
+  };
+
+  const handleNextPage = () => {
+    if (currentPage >= pagination.total_pages || isLoading) return;
+    setPageState({
+      key: filterKey,
+      page: getNextPageNumber(currentPage, pagination.total_pages),
+    });
+  };
+
+  const hasActiveFilters = Boolean(search.trim() || category);
+  const showPagination = !error && hasVisiblePagination(pagination);
 
   return (
     <section className="flex flex-col gap-6">
@@ -49,17 +61,15 @@ export function MoviesPage() {
           Browse films
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-[#9AA3B2]">
-          Explore the catalog, filter by genre, save titles to your watchlist, and read community reviews.
+          Explore the catalog, filter by category, save titles to your watchlist, and read community reviews.
         </p>
       </div>
 
       <MovieFilters
         search={search}
-        onSearchChange={handleSearchChange}
-        genre={genre}
-        onGenreChange={handleGenreChange}
-        sort={sort}
-        onSortChange={handleSortChange}
+        onSearchChange={setSearch}
+        category={category}
+        onCategoryChange={setCategory}
         onReset={handleReset}
       />
 
@@ -68,29 +78,30 @@ export function MoviesPage() {
         isLoading={isLoading}
         error={error}
         onRetry={refetch}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={handleReset}
       />
 
-      {pagination.totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between border-t border-[#262B36] pt-6">
+      {showPagination && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#262B36] pt-6">
           <p className="text-xs text-[#9AA3B2]">
-            Page {pagination.page} of {pagination.totalPages}
+            Page {pagination.page} of {pagination.total_pages} ({pagination.total}{' '}
+            {pagination.total === 1 ? 'film' : 'films'})
           </p>
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"
               size="sm"
               disabled={pagination.page <= 1 || isLoading}
-              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              onClick={handlePreviousPage}
             >
               Previous
             </Button>
             <Button
               variant="secondary"
               size="sm"
-              disabled={pagination.page >= pagination.totalPages || isLoading}
-              onClick={() =>
-                setPage((prev) => Math.min(pagination.totalPages, prev + 1))
-              }
+              disabled={pagination.page >= pagination.total_pages || isLoading}
+              onClick={handleNextPage}
             >
               Next
             </Button>

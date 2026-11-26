@@ -22,8 +22,11 @@ export function useProfile() {
     async function loadProfile() {
       try {
         const freshProfile = await usersApi.getProfile();
-        if (!isCancelled) {
-          setProfile(freshProfile);
+        if (!isCancelled && freshProfile) {
+          setProfile((prev) => ({
+            ...prev,
+            ...freshProfile,
+          }));
           updateUserState(freshProfile);
         }
       } catch (err) {
@@ -47,16 +50,24 @@ export function useProfile() {
 
   const saveProfile = useCallback(
     async (payload) => {
-      const updated = await usersApi.updateProfile(payload);
-      setProfile(updated);
-      updateUserState(updated);
-      return updated;
+      await usersApi.updateProfile(payload);
+      const freshProfile = await usersApi.getProfile();
+      const mergedProfile = {
+        ...freshProfile,
+        ...(payload.email ? { email: payload.email } : {}),
+      };
+      setProfile((prev) => ({
+        ...prev,
+        ...mergedProfile,
+      }));
+      updateUserState(mergedProfile);
+      return mergedProfile;
     },
     [updateUserState]
   );
 
   const changePassword = useCallback(async (payload) => {
-    return usersApi.changePassword(payload);
+    await usersApi.changePassword(payload);
   }, []);
 
   return {

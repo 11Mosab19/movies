@@ -41,29 +41,30 @@ export function useMovieReviews(movieId) {
 
   const addReview = useCallback(
     async (payload) => {
-      const created = await reviewsApi.createReview(movieId, payload);
-      setReviews((prev) => [created, ...prev]);
-      return created;
+      await reviewsApi.createReview(movieId, payload);
+      const updatedList = await reviewsApi.getMovieReviews(movieId);
+      setReviews(updatedList);
     },
     [movieId]
   );
 
-  const editReview = useCallback(async (reviewId, payload) => {
-    const updated = await reviewsApi.updateReview(reviewId, payload);
-    setReviews((prev) =>
-      prev.map((item) =>
-        (item.id ?? item._id) === reviewId ? { ...item, ...updated } : item
-      )
-    );
-    return updated;
-  }, []);
+  const editReview = useCallback(
+    async (reviewId, payload) => {
+      await reviewsApi.updateReview(reviewId, payload);
+      const updatedList = await reviewsApi.getMovieReviews(movieId);
+      setReviews(updatedList);
+    },
+    [movieId]
+  );
 
-  const removeReview = useCallback(async (reviewId) => {
-    await reviewsApi.deleteReview(reviewId);
-    setReviews((prev) =>
-      prev.filter((item) => (item.id ?? item._id) !== reviewId)
-    );
-  }, []);
+  const removeReview = useCallback(
+    async (reviewId) => {
+      await reviewsApi.deleteReview(reviewId);
+      const updatedList = await reviewsApi.getMovieReviews(movieId);
+      setReviews(updatedList);
+    },
+    [movieId]
+  );
 
   return {
     reviews,
