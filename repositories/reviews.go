@@ -97,11 +97,11 @@ func (RP *ReviewRepo) GetReviewWithId(ctx context.Context, reviewID int) (models
 }
 
 func (RP *ReviewRepo) GetMovieReviews(ctx context.Context, movieID int) ([]models.ReviewForMovie, error) {
-	getMovieReviewsQuery := `SELECT u.full_name, r.rating, r.review
+	getMovieReviewsQuery := `SELECT r.id, r.user_id, u.full_name, r.rating, r.review
 	FROM reviews AS r
 	JOIN users AS u ON u.id = r.user_id
 	WHERE r.movie_id = $1
-	ORDER BY r.created_at DESC;`
+	ORDER BY r.created_at DESC, r.id DESC;`
 
 	rows, err := RP.DB.DB.QueryContext(ctx, getMovieReviewsQuery, movieID)
 	if err != nil {
@@ -112,7 +112,7 @@ func (RP *ReviewRepo) GetMovieReviews(ctx context.Context, movieID int) ([]model
 	reviews := make([]models.ReviewForMovie, 0)
 	for rows.Next() {
 		var review models.ReviewForMovie
-		if err := rows.Scan(&review.UserName, &review.Rating, &review.Review); err != nil {
+		if err := rows.Scan(&review.ID, &review.UserID, &review.UserName, &review.Rating, &review.Review); err != nil {
 			return nil, err
 		}
 

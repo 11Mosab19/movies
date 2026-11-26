@@ -42,6 +42,7 @@ func registerPublicRoutes(
 
 	router.GET("/users/:id", userHandler.GetUserById)
 
+	router.GET("/movies", movieHandler.GetMovies)
 	router.GET("/movies/search/:title", movieHandler.GetMovieByTitle)
 	router.GET("/movies/category/:category", movieHandler.GetMoviesByCategory)
 	router.GET("/movies/producer/:producer_name", movieHandler.GetMoviesByProducerName)

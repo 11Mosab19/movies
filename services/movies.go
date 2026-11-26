@@ -10,9 +10,14 @@ import (
 	"movies/models"
 	"movies/util"
 	"slices"
+	"strings"
 )
 
-const HomeSectionLimit = 10
+const (
+	HomeSectionLimit       = 10
+	DefaultMoviesPageLimit = 10
+	MaxMoviesPageLimit     = 50
+)
 
 var MovieCategories = []string{"Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "History", "Horror", "Music", "Mystery", "Romance", "Sci-Fi", "Thriller", "War", "Western"}
 
@@ -28,6 +33,7 @@ type MovieRepository interface {
 	GetAllUpcomingMovies(ctx context.Context) ([]models.Movie, error)
 	GetTopRatedMovies(ctx context.Context) ([]models.Movie, error)
 	GetPopularMovies(ctx context.Context, limit int) ([]models.PopularMovie, error)
+	SearchMovies(ctx context.Context, search string, category string, limit int, offset int) ([]models.Movie, int, error)
 	GetMoviesByIds(ctx context.Context, ids []int) ([]models.Movie, error)
 	UpdateMovie(ctx context.Context, id int, fields map[string]interface{}) error
 }
@@ -109,6 +115,7 @@ func (MS *MovieService) GetMovieById(ctx context.Context, movieId int) (dto.Movi
 		MovieData.Actors = append(MovieData.Actors, dto.ActorInMovieRes{
 			ActorId:       actor.ActorId,
 			Name:          actor.Name,
+			ImageURL:      actor.ImageURL,
 			Role:          actor.Role,
 			CharacterName: actor.CharacterName,
 		})
@@ -274,6 +281,61 @@ func (MS *MovieService) GetHome(ctx context.Context) (dto.HomeResponse, error) {
 		TopRatedMovies: mapMoviesToSummaries(topRatedMovies),
 		UpcomingMovies: mapMoviesToSummaries(upcomingMovies),
 		Categories:     slices.Clone(MovieCategories),
+	}, nil
+}
+
+func resolveCanonicalCategory(category string) (string, bool) {
+	for _, validCategory := range MovieCategories {
+		if strings.EqualFold(validCategory, category) {
+			return validCategory, true
+		}
+	}
+	return "", false
+}
+
+func (MS *MovieService) ListMovies(ctx context.Context, query dto.MovieListQuery) (dto.PaginatedMoviesResponse, error) {
+	page := query.Page
+	if page <= 0 {
+		return dto.PaginatedMoviesResponse{}, apperrors.ErrBadRequestData
+	}
+
+	limit := query.Limit
+	if limit <= 0 {
+		return dto.PaginatedMoviesResponse{}, apperrors.ErrBadRequestData
+	}
+	if limit > MaxMoviesPageLimit {
+		limit = MaxMoviesPageLimit
+	}
+
+	search := strings.TrimSpace(query.Search)
+	category := strings.TrimSpace(query.Category)
+	if category != "" {
+		canonical, ok := resolveCanonicalCategory(category)
+		if !ok {
+			return dto.PaginatedMoviesResponse{}, apperrors.ErrInvalidCategoryInput
+		}
+		category = canonical
+	}
+
+	offset := (page - 1) * limit
+	movies, total, err := MS.MR.SearchMovies(ctx, search, category, limit, offset)
+	if err != nil {
+		return dto.PaginatedMoviesResponse{}, err
+	}
+
+	totalPages := 0
+	if total > 0 {
+		totalPages = (total + limit - 1) / limit
+	}
+
+	return dto.PaginatedMoviesResponse{
+		Movies: mapMoviesToSummaries(movies),
+		Pagination: dto.PaginationMeta{
+			Page:       page,
+			Limit:      limit,
+			Total:      total,
+			TotalPages: totalPages,
+		},
 	}, nil
 }
 

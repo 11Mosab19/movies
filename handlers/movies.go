@@ -5,8 +5,10 @@ import (
 	"io"
 	"movies/apperrors"
 	"movies/dto"
+	"movies/services"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -20,6 +22,7 @@ type MovieServiceInterface interface {
 	GetTopRatedMovies(ctx context.Context) ([]dto.MovieSummaryResponse, error)
 	GetUpcomingMovies(ctx context.Context) ([]dto.MovieSummaryResponse, error)
 	GetHome(ctx context.Context) (dto.HomeResponse, error)
+	ListMovies(ctx context.Context, query dto.MovieListQuery) (dto.PaginatedMoviesResponse, error)
 	UpdateMovie(ctx context.Context, movieID int, movieUpdateData dto.UpdateMovieReq, image io.Reader) error
 	DeleteMovie(ctx context.Context, movieID int) error
 }
@@ -167,6 +170,46 @@ func (MH *MovieHandler) GetHome(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, homeData)
+}
+
+func (MH *MovieHandler) GetMovies(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	page := 1
+	if rawPage := strings.TrimSpace(c.Query("page")); rawPage != "" {
+		parsedPage, err := strconv.Atoi(rawPage)
+		if err != nil || parsedPage <= 0 {
+			c.Error(apperrors.ErrBadRequestData)
+			c.Abort()
+			return
+		}
+		page = parsedPage
+	}
+
+	limit := services.DefaultMoviesPageLimit
+	if rawLimit := strings.TrimSpace(c.Query("limit")); rawLimit != "" {
+		parsedLimit, err := strconv.Atoi(rawLimit)
+		if err != nil || parsedLimit <= 0 {
+			c.Error(apperrors.ErrBadRequestData)
+			c.Abort()
+			return
+		}
+		limit = parsedLimit
+	}
+
+	response, err := MH.MS.ListMovies(ctx, dto.MovieListQuery{
+		Search:   c.Query("search"),
+		Category: c.Query("category"),
+		Page:     page,
+		Limit:    limit,
+	})
+	if err != nil {
+		c.Error(err)
+		c.Abort()
+		return
+	}
+
+	c.JSON(http.StatusOK, response)
 }
 
 func (MH *MovieHandler) UpdateMovie(c *gin.Context) {

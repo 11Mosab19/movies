@@ -98,6 +98,8 @@ type ReviewsForUserWithMovie struct {
 }
 
 type ReviewForMovie struct {
+	ID       int
+	UserID   int
 	UserName string
 	Rating   float64
 	Review   string
@@ -124,6 +126,7 @@ type MovieWithActors struct {
 type ActorInMovie struct {
 	ActorId       int
 	Name          string
+	ImageURL      string
 	MovieId       int
 	Role          string
 	CharacterName string

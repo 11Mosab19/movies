@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"errors"
+	"movies/apperrors"
+	"movies/dto"
 	"movies/models"
 	"testing"
 )
@@ -11,12 +13,20 @@ type fakeMovieRepo struct {
 	popularMovies  []models.PopularMovie
 	topRatedMovies []models.Movie
 	upcomingMovies []models.Movie
+	movieDetails   models.MovieWithActors
+	searchMovies   []models.Movie
+	searchTotal    int
 	popularErr     error
 	topRatedErr    error
 	upcomingErr    error
+	searchErr      error
 	popularLimit   int
 	topRatedCalled bool
 	upcomingCalled bool
+	lastSearch     string
+	lastCategory   string
+	lastLimit      int
+	lastOffset     int
 }
 
 func (f *fakeMovieRepo) AddMovie(ctx context.Context, movie models.Movie) error { return nil }
@@ -28,7 +38,7 @@ func (f *fakeMovieRepo) GetAllMoviesByRating(ctx context.Context) ([]models.Movi
 	return nil, nil
 }
 func (f *fakeMovieRepo) GetMovieById(ctx context.Context, movieID int) (models.MovieWithActors, error) {
-	return models.MovieWithActors{}, nil
+	return f.movieDetails, nil
 }
 func (f *fakeMovieRepo) GetMoviesByProducerName(ctx context.Context, producerName string) ([]models.Movie, error) {
 	return nil, nil
@@ -68,6 +78,17 @@ func (f *fakeMovieRepo) GetUpcomingMoviesLimited(ctx context.Context) ([]models.
 		return nil, f.upcomingErr
 	}
 	return f.upcomingMovies, nil
+}
+
+func (f *fakeMovieRepo) SearchMovies(ctx context.Context, search string, category string, limit int, offset int) ([]models.Movie, int, error) {
+	f.lastSearch = search
+	f.lastCategory = category
+	f.lastLimit = limit
+	f.lastOffset = offset
+	if f.searchErr != nil {
+		return nil, 0, f.searchErr
+	}
+	return f.searchMovies, f.searchTotal, nil
 }
 
 func TestMovieServiceGetHome(t *testing.T) {
@@ -132,7 +153,6 @@ func TestMovieServiceGetHome(t *testing.T) {
 		if len(home.Categories) != len(MovieCategories) {
 			t.Fatalf("len(categories) = %d, want %d", len(home.Categories), len(MovieCategories))
 		}
-		// Mutating returned categories must not affect package slice.
 		home.Categories[0] = "Mutated"
 		if MovieCategories[0] == "Mutated" {
 			t.Fatalf("MovieCategories slice was mutated")
@@ -163,6 +183,115 @@ func TestMovieServiceGetHome(t *testing.T) {
 					t.Fatalf("err = %v, want %v", err, dbErr)
 				}
 			})
+		}
+	})
+}
+
+func TestMovieServiceGetMovieByIdActorImages(t *testing.T) {
+	repo := &fakeMovieRepo{
+		movieDetails: models.MovieWithActors{
+			Movie: models.Movie{Id: 10, Title: "Test Movie"},
+			Actors: []models.ActorInMovie{
+				{ActorId: 1, Name: "With Image", ImageURL: "https://cdn/actor.jpg", Role: "star", CharacterName: "Hero"},
+				{ActorId: 2, Name: "No Image", ImageURL: "", Role: "guest", CharacterName: "Extra"},
+			},
+		},
+	}
+
+	svc := &MovieService{MR: repo}
+	details, err := svc.GetMovieById(context.Background(), 10)
+	if err != nil {
+		t.Fatalf("GetMovieById failed: %v", err)
+	}
+	if len(details.Actors) != 2 {
+		t.Fatalf("len(Actors) = %d, want 2", len(details.Actors))
+	}
+	if details.Actors[0].ImageURL != "https://cdn/actor.jpg" {
+		t.Fatalf("actor 0 ImageURL = %q", details.Actors[0].ImageURL)
+	}
+	if details.Actors[1].ImageURL != "" {
+		t.Fatalf("actor 1 without image should have empty ImageURL, got %q", details.Actors[1].ImageURL)
+	}
+}
+
+func TestMovieServiceListMovies(t *testing.T) {
+	rating := 8.5
+
+	t.Run("no filters and pagination math", func(t *testing.T) {
+		repo := &fakeMovieRepo{
+			searchTotal: 45,
+			searchMovies: []models.Movie{
+				{Id: 1, Title: "M1", Category: "Action", ImdbRating: &rating, InternalRating: 8.9},
+			},
+		}
+		svc := &MovieService{MR: repo}
+
+		res, err := svc.ListMovies(context.Background(), dto.MovieListQuery{Page: 2, Limit: 10})
+		if err != nil {
+			t.Fatalf("ListMovies failed: %v", err)
+		}
+		if repo.lastOffset != 10 || repo.lastLimit != 10 || repo.lastSearch != "" || repo.lastCategory != "" {
+			t.Fatalf("unexpected repo args: search=%q cat=%q limit=%d offset=%d", repo.lastSearch, repo.lastCategory, repo.lastLimit, repo.lastOffset)
+		}
+		if res.Pagination.Page != 2 || res.Pagination.Limit != 10 || res.Pagination.Total != 45 || res.Pagination.TotalPages != 5 {
+			t.Fatalf("unexpected pagination meta: %+v", res.Pagination)
+		}
+	})
+
+	t.Run("combines search and case-insensitive canonical category", func(t *testing.T) {
+		repo := &fakeMovieRepo{searchTotal: 10}
+		svc := &MovieService{MR: repo}
+
+		res, err := svc.ListMovies(context.Background(), dto.MovieListQuery{
+			Search:   "  batman  ",
+			Category: "action",
+			Page:     1,
+			Limit:    10,
+		})
+		if err != nil {
+			t.Fatalf("ListMovies failed: %v", err)
+		}
+		if repo.lastSearch != "batman" || repo.lastCategory != "Action" {
+			t.Fatalf("expected trimmed search & canonical category, got search=%q cat=%q", repo.lastSearch, repo.lastCategory)
+		}
+		if res.Pagination.TotalPages != 1 {
+			t.Fatalf("TotalPages = %d, want 1", res.Pagination.TotalPages)
+		}
+	})
+
+	t.Run("empty results yield 0 total_pages and empty slice", func(t *testing.T) {
+		repo := &fakeMovieRepo{searchTotal: 0}
+		svc := &MovieService{MR: repo}
+
+		res, err := svc.ListMovies(context.Background(), dto.MovieListQuery{Search: "nope", Page: 1, Limit: 10})
+		if err != nil {
+			t.Fatalf("ListMovies failed: %v", err)
+		}
+		if res.Movies == nil || len(res.Movies) != 0 || res.Pagination.Total != 0 || res.Pagination.TotalPages != 0 {
+			t.Fatalf("unexpected empty result: %+v", res)
+		}
+	})
+
+	t.Run("enforces maximum limit and rejects invalid page/limit/category", func(t *testing.T) {
+		repo := &fakeMovieRepo{searchTotal: 100}
+		svc := &MovieService{MR: repo}
+
+		res, err := svc.ListMovies(context.Background(), dto.MovieListQuery{Page: 2, Limit: 500})
+		if err != nil {
+			t.Fatalf("ListMovies failed: %v", err)
+		}
+		if res.Pagination.Limit != MaxMoviesPageLimit || repo.lastLimit != MaxMoviesPageLimit || repo.lastOffset != MaxMoviesPageLimit || res.Pagination.TotalPages != 2 {
+			t.Fatalf("max limit not enforced properly: res=%+v repoLimit=%d repoOffset=%d", res.Pagination, repo.lastLimit, repo.lastOffset)
+		}
+
+		if _, err := svc.ListMovies(context.Background(), dto.MovieListQuery{Page: 0, Limit: 10}); !errors.Is(err, apperrors.ErrBadRequestData) {
+			t.Fatalf("invalid page err = %v, want %v", err, apperrors.ErrBadRequestData)
+		}
+		if _, err := svc.ListMovies(context.Background(), dto.MovieListQuery{Page: 1, Limit: -1}); !errors.Is(err, apperrors.ErrBadRequestData) {
+			t.Fatalf("invalid limit err = %v, want %v", err, apperrors.ErrBadRequestData)
+		}
+		if _, err := svc.ListMovies(context.Background(), dto.MovieListQuery{Category: "InvalidCategory", Page: 1, Limit: 10}); !errors.Is(err, apperrors.ErrInvalidCategoryInput) {
+			t.Fatalf("invalid category err = %v, want %v", err, apperrors.ErrInvalidCategoryInput)
 		}
 	})
 }

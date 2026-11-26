@@ -96,6 +96,17 @@ func (routeStubMovieService) GetHome(ctx context.Context) (dto.HomeResponse, err
 		Categories:     []string{"Action"},
 	}, nil
 }
+func (routeStubMovieService) ListMovies(ctx context.Context, query dto.MovieListQuery) (dto.PaginatedMoviesResponse, error) {
+	return dto.PaginatedMoviesResponse{
+		Movies: []dto.MovieSummaryResponse{},
+		Pagination: dto.PaginationMeta{
+			Page:       query.Page,
+			Limit:      query.Limit,
+			Total:      0,
+			TotalPages: 0,
+		},
+	}, nil
+}
 
 func TestHomeRouteIsPublic(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -121,5 +132,13 @@ func TestHomeRouteIsPublic(t *testing.T) {
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /home without auth status = %d, want 200 (%s)", rec.Code, rec.Body.String())
+	}
+
+	moviesReq := httptest.NewRequest(http.MethodGet, "/movies?search=bat&category=Action&page=1&limit=10", nil)
+	moviesRec := httptest.NewRecorder()
+	router.ServeHTTP(moviesRec, moviesReq)
+
+	if moviesRec.Code != http.StatusOK {
+		t.Fatalf("GET /movies without auth status = %d, want 200 (%s)", moviesRec.Code, moviesRec.Body.String())
 	}
 }

@@ -5,12 +5,20 @@ import (
 	"movies/apperrors"
 	"movies/dto"
 	"movies/models"
-	"movies/repositories"
 	"strings"
 )
 
+type ReviewRepository interface {
+	AddReview(ctx context.Context, review models.Review) error
+	GetUserReviews(ctx context.Context, userID int) ([]models.ReviewsForUserWithMovie, error)
+	GetReviewWithId(ctx context.Context, reviewID int) (models.DetailedReview, error)
+	GetMovieReviews(ctx context.Context, movieID int) ([]models.ReviewForMovie, error)
+	UpdateReview(ctx context.Context, userID int, reviewID int, reviewData models.UpdateReviewData) error
+	DeleteReview(ctx context.Context, userID int, reviewID int) error
+}
+
 type ReviewService struct {
-	RR *repositories.ReviewRepo
+	RR ReviewRepository
 }
 
 func (RS *ReviewService) AddReview(ctx context.Context, userID int, movieID int, reviewData dto.CreateReviewRequest) error {
@@ -81,6 +89,8 @@ func (RS *ReviewService) GetMovieReviews(ctx context.Context, movieID int) ([]dt
 	responses := make([]dto.MovieReviewResponse, 0, len(reviews))
 	for _, review := range reviews {
 		responses = append(responses, dto.MovieReviewResponse{
+			ID:       review.ID,
+			UserID:   review.UserID,
 			UserName: review.UserName,
 			Rating:   review.Rating,
 			Review:   review.Review,

@@ -126,6 +126,25 @@ type HomeResponse struct {
 	Categories     []string               `json:"categories"`
 }
 
+type MovieListQuery struct {
+	Search   string
+	Category string
+	Page     int
+	Limit    int
+}
+
+type PaginationMeta struct {
+	Page       int `json:"page"`
+	Limit      int `json:"limit"`
+	Total      int `json:"total"`
+	TotalPages int `json:"total_pages"`
+}
+
+type PaginatedMoviesResponse struct {
+	Movies     []MovieSummaryResponse `json:"movies"`
+	Pagination PaginationMeta         `json:"pagination"`
+}
+
 type ActorInMovieRes struct {
 	ActorId       int    `json:"actor_id"`
 	Name          string `json:"name"`
@@ -203,6 +222,8 @@ type UserReviewResponse struct {
 }
 
 type MovieReviewResponse struct {
+	ID       int     `json:"id"`
+	UserID   int     `json:"user_id"`
 	UserName string  `json:"user_name"`
 	Rating   float64 `json:"rating"`
 	Review   string  `json:"review"`

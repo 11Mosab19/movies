@@ -8,6 +8,7 @@ import (
 	"movies/apperrors"
 	db "movies/database"
 	"movies/models"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -116,7 +117,7 @@ func (MR *MoviesRepo) GetAllMoviesByRating(ctx context.Context) ([]models.Movie,
 
 func (MR *MoviesRepo) GetMovieById(ctx context.Context, MovieId int) (models.MovieWithActors, error) {
 	GetMovieQuery := `SELECT m.id,m.title,m.story_line,m.producer_name,m.category,m.release_date,m.poster_url,COALESCE(m.poster_public_id, ''),m.status,m.imdb_rating,m.internal_rating,
-	ma.actor_id,a.name,ma.movie_id,ma.role,ma.character_name
+	ma.actor_id,a.name,COALESCE(a.image_url, ''),ma.movie_id,ma.role,ma.character_name
 	FROM movies AS m
 	LEFT JOIN movie_actors AS ma ON ma.movie_id = m.id
 	LEFT JOIN actors AS a ON a.id = ma.actor_id
@@ -135,6 +136,7 @@ func (MR *MoviesRepo) GetMovieById(ctx context.Context, MovieId int) (models.Mov
 		var Actor models.ActorInMovie
 		var ActorId sql.NullInt64
 		var ActorName sql.NullString
+		var ActorImageURL sql.NullString
 		var ActorMovieId sql.NullInt64
 		var Role sql.NullString
 		var CharacterName sql.NullString
@@ -144,7 +146,7 @@ func (MR *MoviesRepo) GetMovieById(ctx context.Context, MovieId int) (models.Mov
 			&Movie.Movie.ProducerName, &Movie.Movie.Category,
 			&Movie.Movie.ReleaseDate, &Movie.Movie.PosterUrl, &Movie.Movie.PosterPublicID,
 			&Movie.Movie.Status, &Movie.Movie.ImdbRating, &Movie.Movie.InternalRating,
-			&ActorId, &ActorName, &ActorMovieId, &Role, &CharacterName,
+			&ActorId, &ActorName, &ActorImageURL, &ActorMovieId, &Role, &CharacterName,
 		)
 		if err != nil {
 			return models.MovieWithActors{}, err
@@ -153,6 +155,7 @@ func (MR *MoviesRepo) GetMovieById(ctx context.Context, MovieId int) (models.Mov
 		if ActorId.Valid {
 			Actor.ActorId = int(ActorId.Int64)
 			Actor.Name = ActorName.String
+			Actor.ImageURL = ActorImageURL.String
 			Actor.MovieId = int(ActorMovieId.Int64)
 			Actor.Role = Role.String
 			Actor.CharacterName = CharacterName.String
@@ -358,6 +361,104 @@ func (MR *MoviesRepo) GetPopularMovies(ctx context.Context, limit int) ([]models
 	}
 
 	return movies, nil
+}
+
+func escapeLikePattern(input string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(input)
+}
+
+func buildMoviesFilterQuery(search string, category string) (string, []any) {
+	conditions := make([]string, 0, 2)
+	args := make([]any, 0, 4)
+
+	if search != "" {
+		args = append(args, "%"+escapeLikePattern(search)+"%")
+		conditions = append(conditions, fmt.Sprintf(`title ILIKE $%d ESCAPE '\'`, len(args)))
+	}
+
+	if category != "" {
+		args = append(args, category)
+		conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+	}
+
+	if len(conditions) == 0 {
+		return "", args
+	}
+	return "WHERE " + strings.Join(conditions, " AND "), args
+}
+
+func (MR *MoviesRepo) SearchMovies(
+	ctx context.Context,
+	search string,
+	category string,
+	limit int,
+	offset int,
+) ([]models.Movie, int, error) {
+	whereClause, filterArgs := buildMoviesFilterQuery(search, category)
+
+	countQuery := "SELECT COUNT(*) FROM movies"
+	if whereClause != "" {
+		countQuery += " " + whereClause
+	}
+	countQuery += ";"
+
+	var total int
+	if err := MR.DB.DB.QueryRowContext(ctx, countQuery, filterArgs...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	if total == 0 {
+		return []models.Movie{}, 0, nil
+	}
+
+	limitPlaceholder := len(filterArgs) + 1
+	offsetPlaceholder := len(filterArgs) + 2
+
+	dataQuery := `SELECT id,title,story_line,producer_name,category,release_date,poster_url,COALESCE(poster_public_id, ''),status,imdb_rating,internal_rating
+	FROM movies`
+	if whereClause != "" {
+		dataQuery += " " + whereClause
+	}
+	dataQuery += fmt.Sprintf(
+		" ORDER BY imdb_rating DESC NULLS LAST, internal_rating DESC, id ASC LIMIT $%d OFFSET $%d;",
+		limitPlaceholder,
+		offsetPlaceholder,
+	)
+
+	dataArgs := append(append([]any{}, filterArgs...), limit, offset)
+	rows, err := MR.DB.DB.QueryContext(ctx, dataQuery, dataArgs...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	movies := make([]models.Movie, 0)
+	for rows.Next() {
+		var Movie models.Movie
+		err := rows.Scan(
+			&Movie.Id,
+			&Movie.Title,
+			&Movie.StoryLine,
+			&Movie.ProducerName,
+			&Movie.Category,
+			&Movie.ReleaseDate,
+			&Movie.PosterUrl,
+			&Movie.PosterPublicID,
+			&Movie.Status,
+			&Movie.ImdbRating,
+			&Movie.InternalRating,
+		)
+		if err != nil {
+			return nil, 0, err
+		}
+		movies = append(movies, Movie)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+
+	return movies, total, nil
 }
 
 func (MR *MoviesRepo) GetMoviesByIds(ctx context.Context, Ids []int) ([]models.Movie, error) {

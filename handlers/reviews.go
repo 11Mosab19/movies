@@ -1,18 +1,27 @@
 package handlers
 
 import (
+	"context"
 	"movies/apperrors"
 	"movies/dto"
 	"movies/middlewares"
-	"movies/services"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
 
+type ReviewServiceInterface interface {
+	AddReview(ctx context.Context, userID int, movieID int, reviewData dto.CreateReviewRequest) error
+	GetUserReviews(ctx context.Context, userID int) ([]dto.UserReviewResponse, error)
+	GetReviewWithId(ctx context.Context, reviewID int) (dto.DetailedReviewResponse, error)
+	GetMovieReviews(ctx context.Context, movieID int) ([]dto.MovieReviewResponse, error)
+	UpdateReview(ctx context.Context, userID int, reviewID int, reviewData dto.UpdateReviewRequest) error
+	DeleteReview(ctx context.Context, userID int, reviewID int) error
+}
+
 type ReviewHandler struct {
-	RS *services.ReviewService
+	RS ReviewServiceInterface
 }
 
 // route => POST/movie/:id/review
