@@ -8,15 +8,32 @@ import (
 	"movies/apperrors"
 	"movies/dto"
 	"movies/models"
-	"movies/repositories"
 	"movies/util"
 	"slices"
 )
 
+const HomeSectionLimit = 10
+
 var MovieCategories = []string{"Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "History", "Horror", "Music", "Mystery", "Romance", "Sci-Fi", "Thriller", "War", "Western"}
 
+type MovieRepository interface {
+	AddMovie(ctx context.Context, movie models.Movie) error
+	DeleteMovie(ctx context.Context, movieID int) error
+	GetMovieByTitle(ctx context.Context, title string) ([]models.Movie, error)
+	GetAllMoviesByRating(ctx context.Context) ([]models.Movie, error)
+	GetMovieById(ctx context.Context, movieID int) (models.MovieWithActors, error)
+	GetMoviesByProducerName(ctx context.Context, producerName string) ([]models.Movie, error)
+	GetMoviesByCategory(ctx context.Context, category string) ([]models.Movie, error)
+	GetUpcomingMoviesLimited(ctx context.Context) ([]models.Movie, error)
+	GetAllUpcomingMovies(ctx context.Context) ([]models.Movie, error)
+	GetTopRatedMovies(ctx context.Context) ([]models.Movie, error)
+	GetPopularMovies(ctx context.Context, limit int) ([]models.PopularMovie, error)
+	GetMoviesByIds(ctx context.Context, ids []int) ([]models.Movie, error)
+	UpdateMovie(ctx context.Context, id int, fields map[string]interface{}) error
+}
+
 type MovieService struct {
-	MR *repositories.MoviesRepo
+	MR MovieRepository
 	CS *CloudinaryService
 }
 
@@ -198,6 +215,66 @@ func (MS *MovieService) GetTopRatedMovies(ctx context.Context) ([]dto.MovieSumma
 	}
 
 	return MoviesToReturn, nil
+}
+
+func mapMovieToSummary(movie models.Movie) dto.MovieSummaryResponse {
+	return dto.MovieSummaryResponse{
+		Title:          movie.Title,
+		PosterUrl:      movie.PosterUrl,
+		Category:       movie.Category,
+		Id:             movie.Id,
+		ImdbRating:     movie.ImdbRating,
+		InternalRating: movie.InternalRating,
+	}
+}
+
+func mapMoviesToSummaries(movies []models.Movie) []dto.MovieSummaryResponse {
+	summaries := make([]dto.MovieSummaryResponse, 0, len(movies))
+	for _, movie := range movies {
+		summaries = append(summaries, mapMovieToSummary(movie))
+	}
+	return summaries
+}
+
+func (MS *MovieService) GetPopularMovies(ctx context.Context) ([]dto.PopularMovieResponse, error) {
+	popularMovies, err := MS.MR.GetPopularMovies(ctx, HomeSectionLimit)
+	if err != nil {
+		return []dto.PopularMovieResponse{}, err
+	}
+
+	responses := make([]dto.PopularMovieResponse, 0, len(popularMovies))
+	for _, pm := range popularMovies {
+		responses = append(responses, dto.PopularMovieResponse{
+			MovieSummaryResponse: mapMovieToSummary(pm.Movie),
+			ReviewsCount:         pm.ReviewsCount,
+		})
+	}
+
+	return responses, nil
+}
+
+func (MS *MovieService) GetHome(ctx context.Context) (dto.HomeResponse, error) {
+	popularMovies, err := MS.GetPopularMovies(ctx)
+	if err != nil {
+		return dto.HomeResponse{}, err
+	}
+
+	topRatedMovies, err := MS.MR.GetTopRatedMovies(ctx)
+	if err != nil {
+		return dto.HomeResponse{}, err
+	}
+
+	upcomingMovies, err := MS.MR.GetUpcomingMoviesLimited(ctx)
+	if err != nil {
+		return dto.HomeResponse{}, err
+	}
+
+	return dto.HomeResponse{
+		PopularMovies:  popularMovies,
+		TopRatedMovies: mapMoviesToSummaries(topRatedMovies),
+		UpcomingMovies: mapMoviesToSummaries(upcomingMovies),
+		Categories:     slices.Clone(MovieCategories),
+	}, nil
 }
 
 func (MS *MovieService) GetUpcomingMovies(ctx context.Context) ([]dto.MovieSummaryResponse, error) {

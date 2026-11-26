@@ -38,6 +38,8 @@ func registerPublicRoutes(
 	actorHandler *handlers.ActorHandler,
 	reviewHandler *handlers.ReviewHandler,
 ) {
+	router.GET("/home", movieHandler.GetHome)
+
 	router.GET("/users/:id", userHandler.GetUserById)
 
 	router.GET("/movies/search/:title", movieHandler.GetMovieByTitle)

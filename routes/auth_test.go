@@ -1,13 +1,17 @@
 package routes
 
 import (
+	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"movies/dto"
 	"movies/handlers"
 	"movies/middlewares"
+	"movies/models"
 
 	"github.com/gin-gonic/gin"
 )
@@ -46,5 +50,76 @@ func TestAuthRateLimitsWiredOnEndpoints(t *testing.T) {
 		if rec2.Code != http.StatusTooManyRequests {
 			t.Fatalf("%s second request status = %d, want 429", path, rec2.Code)
 		}
+	}
+}
+
+type routeStubTokenVerifier struct{}
+
+func (routeStubTokenVerifier) VerifyToken(tokenString string) (*models.Claims, error) {
+	return nil, nil
+}
+
+type routeStubMovieService struct{}
+
+func (routeStubMovieService) AddMovie(ctx context.Context, movieData dto.MovieReq, image io.Reader) error {
+	return nil
+}
+func (routeStubMovieService) GetMovieById(ctx context.Context, movieID int) (dto.MovieDetailsResponse, error) {
+	return dto.MovieDetailsResponse{}, nil
+}
+func (routeStubMovieService) GetMovieByTitle(ctx context.Context, title string) ([]dto.MovieSummaryResponse, error) {
+	return nil, nil
+}
+func (routeStubMovieService) GetMoviesByCategory(ctx context.Context, category string) ([]dto.MovieSummaryResponse, error) {
+	return nil, nil
+}
+func (routeStubMovieService) GetMoviesByProducerName(ctx context.Context, producerName string) ([]dto.MovieSummaryResponse, error) {
+	return nil, nil
+}
+func (routeStubMovieService) GetTopRatedMovies(ctx context.Context) ([]dto.MovieSummaryResponse, error) {
+	return nil, nil
+}
+func (routeStubMovieService) GetUpcomingMovies(ctx context.Context) ([]dto.MovieSummaryResponse, error) {
+	return nil, nil
+}
+func (routeStubMovieService) UpdateMovie(ctx context.Context, movieID int, movieUpdateData dto.UpdateMovieReq, image io.Reader) error {
+	return nil
+}
+func (routeStubMovieService) DeleteMovie(ctx context.Context, movieID int) error {
+	return nil
+}
+func (routeStubMovieService) GetHome(ctx context.Context) (dto.HomeResponse, error) {
+	return dto.HomeResponse{
+		PopularMovies:  []dto.PopularMovieResponse{},
+		TopRatedMovies: []dto.MovieSummaryResponse{},
+		UpcomingMovies: []dto.MovieSummaryResponse{},
+		Categories:     []string{"Action"},
+	}, nil
+}
+
+func TestHomeRouteIsPublic(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	router := gin.New()
+	router.Use(middlewares.ErrorMiddleWare())
+
+	RegisterRoutes(
+		router,
+		&middlewares.AuthMiddleware{AS: routeStubTokenVerifier{}},
+		&handlers.AuthHandler{},
+		&handlers.UserHandler{},
+		&handlers.MovieHandler{MS: routeStubMovieService{}},
+		&handlers.ActorHandler{},
+		&handlers.ReviewHandler{},
+		&handlers.WatchListHandler{},
+		middlewares.AuthRateLimiters{},
+	)
+
+	req := httptest.NewRequest(http.MethodGet, "/home", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /home without auth status = %d, want 200 (%s)", rec.Code, rec.Body.String())
 	}
 }

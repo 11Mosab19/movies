@@ -309,6 +309,57 @@ func (MR *MoviesRepo) GetTopRatedMovies(ctx context.Context) ([]models.Movie, er
 	return movies, nil
 }
 
+func (MR *MoviesRepo) GetPopularMovies(ctx context.Context, limit int) ([]models.PopularMovie, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+
+	query := `SELECT
+		m.id, m.title, m.story_line, m.producer_name, m.category,
+		m.release_date, m.poster_url, COALESCE(m.poster_public_id, ''),
+		m.status, m.imdb_rating, m.internal_rating,
+		COUNT(r.id) AS reviews_count
+	FROM movies AS m
+	LEFT JOIN reviews AS r ON r.movie_id = m.id
+	GROUP BY m.id
+	ORDER BY reviews_count DESC, m.internal_rating DESC, m.id ASC
+	LIMIT $1;`
+
+	rows, err := MR.DB.DB.QueryContext(ctx, query, limit)
+	if err != nil {
+		return []models.PopularMovie{}, err
+	}
+	defer rows.Close()
+
+	movies := make([]models.PopularMovie, 0)
+	for rows.Next() {
+		var pm models.PopularMovie
+		err := rows.Scan(
+			&pm.Movie.Id,
+			&pm.Movie.Title,
+			&pm.Movie.StoryLine,
+			&pm.Movie.ProducerName,
+			&pm.Movie.Category,
+			&pm.Movie.ReleaseDate,
+			&pm.Movie.PosterUrl,
+			&pm.Movie.PosterPublicID,
+			&pm.Movie.Status,
+			&pm.Movie.ImdbRating,
+			&pm.Movie.InternalRating,
+			&pm.ReviewsCount,
+		)
+		if err != nil {
+			return []models.PopularMovie{}, err
+		}
+		movies = append(movies, pm)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return movies, nil
+}
+
 func (MR *MoviesRepo) GetMoviesByIds(ctx context.Context, Ids []int) ([]models.Movie, error) {
 	GetMoviesQuery := `SELECT id,title,story_line,producer_name,category,release_date,poster_url,COALESCE(poster_public_id, ''),status,imdb_rating,internal_rating FROM movies
 	WHERE id = ANY($1) ORDER BY array_position($1::int[], id);`

@@ -20,6 +20,11 @@ type Movie struct {
 	PosterPublicID string
 }
 
+type PopularMovie struct {
+	Movie        Movie
+	ReviewsCount int
+}
+
 type WatchListMovie struct {
 	MovieID     int
 	Title       string

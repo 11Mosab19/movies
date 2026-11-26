@@ -114,6 +114,18 @@ type MovieSummaryResponse struct {
 	InternalRating float64  `json:"internal_rating"`
 }
 
+type PopularMovieResponse struct {
+	MovieSummaryResponse
+	ReviewsCount int `json:"reviews_count"`
+}
+
+type HomeResponse struct {
+	PopularMovies  []PopularMovieResponse `json:"popular_movies"`
+	TopRatedMovies []MovieSummaryResponse `json:"top_rated_movies"`
+	UpcomingMovies []MovieSummaryResponse `json:"upcoming_movies"`
+	Categories     []string               `json:"categories"`
+}
+
 type ActorInMovieRes struct {
 	ActorId       int    `json:"actor_id"`
 	Name          string `json:"name"`

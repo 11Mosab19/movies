@@ -1,18 +1,31 @@
 package handlers
 
 import (
+	"context"
 	"io"
 	"movies/apperrors"
 	"movies/dto"
-	"movies/services"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
 
+type MovieServiceInterface interface {
+	AddMovie(ctx context.Context, movieData dto.MovieReq, image io.Reader) error
+	GetMovieById(ctx context.Context, movieID int) (dto.MovieDetailsResponse, error)
+	GetMovieByTitle(ctx context.Context, title string) ([]dto.MovieSummaryResponse, error)
+	GetMoviesByCategory(ctx context.Context, category string) ([]dto.MovieSummaryResponse, error)
+	GetMoviesByProducerName(ctx context.Context, producerName string) ([]dto.MovieSummaryResponse, error)
+	GetTopRatedMovies(ctx context.Context) ([]dto.MovieSummaryResponse, error)
+	GetUpcomingMovies(ctx context.Context) ([]dto.MovieSummaryResponse, error)
+	GetHome(ctx context.Context) (dto.HomeResponse, error)
+	UpdateMovie(ctx context.Context, movieID int, movieUpdateData dto.UpdateMovieReq, image io.Reader) error
+	DeleteMovie(ctx context.Context, movieID int) error
+}
+
 type MovieHandler struct {
-	MS *services.MovieService
+	MS MovieServiceInterface
 }
 
 func (MH *MovieHandler) AddMovie(c *gin.Context) {
@@ -141,6 +154,19 @@ func (MH *MovieHandler) GetUpcomingMovies(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, movies)
+}
+
+func (MH *MovieHandler) GetHome(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	homeData, err := MH.MS.GetHome(ctx)
+	if err != nil {
+		c.Error(err)
+		c.Abort()
+		return
+	}
+
+	c.JSON(http.StatusOK, homeData)
 }
 
 func (MH *MovieHandler) UpdateMovie(c *gin.Context) {
