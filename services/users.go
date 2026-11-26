@@ -7,19 +7,48 @@ import (
 	"movies/apperrors"
 	"movies/dto"
 	"movies/models"
-	"movies/repositories"
+	"movies/util"
+	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
+type UserRepository interface {
+	AddUser(ctx context.Context, user models.User) (models.User, error)
+	UpdateUser(ctx context.Context, id int, userData models.UpdateUserData) error
+	GetUserByEmail(ctx context.Context, email string) (models.User, error)
+	GetUserById(ctx context.Context, userID int) (models.User, error)
+	GetUserProfile(ctx context.Context, userID int) (models.UserProfile, error)
+	DeleteUser(ctx context.Context, userID int) error
+}
+
+// dummyPasswordHash is compared during login when an account does not exist
+// so response timing stays comparable to an existing account with a wrong password.
+var dummyPasswordHash = mustGenerateDummyHash()
+
+func mustGenerateDummyHash() []byte {
+	hash, err := bcrypt.GenerateFromPassword([]byte("dummy-timing-mitigation-password"), bcrypt.DefaultCost)
+	if err != nil {
+		panic(fmt.Sprintf("generate dummy bcrypt hash: %v", err))
+	}
+	return hash
+}
+
 type UserService struct {
-	UP *repositories.UserRepo
+	UP UserRepository
 }
 
 func (US *UserService) Login(ctx context.Context, LoginData dto.LoginRequest) (dto.UserRes, error) {
-	User, err := US.UP.GetUserByEmail(ctx, LoginData.Email)
+	normalizedEmail := util.NormalizeEmail(LoginData.Email)
+	if normalizedEmail == "" {
+		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(LoginData.Password))
+		return dto.UserRes{}, apperrors.ErrInvalidCredentials
+	}
+
+	User, err := US.UP.GetUserByEmail(ctx, normalizedEmail)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrUserNotFound) {
+			_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(LoginData.Password))
 			return dto.UserRes{}, apperrors.ErrInvalidCredentials
 		}
 		return dto.UserRes{}, err
@@ -31,6 +60,7 @@ func (US *UserService) Login(ctx context.Context, LoginData dto.LoginRequest) (d
 
 	var ResUser = dto.UserRes{
 		Id:       User.Id,
+		Email:    util.NormalizeEmail(User.Email),
 		FullName: User.FullName,
 		Role:     User.Role,
 	}
@@ -38,6 +68,11 @@ func (US *UserService) Login(ctx context.Context, LoginData dto.LoginRequest) (d
 }
 
 func (US *UserService) RegisterUser(ctx context.Context, registerData dto.RegisterUserReq) (dto.UserRes, error) {
+	normalizedEmail := util.NormalizeEmail(registerData.Email)
+	trimmedName := strings.TrimSpace(registerData.FullName)
+	if normalizedEmail == "" || trimmedName == "" {
+		return dto.UserRes{}, apperrors.ErrBadRequestData
+	}
 
 	if registerData.Password != registerData.ConfirmationPassword {
 		return dto.UserRes{}, apperrors.ErrWrongConfirmationPassword
@@ -46,12 +81,15 @@ func (US *UserService) RegisterUser(ctx context.Context, registerData dto.Regist
 	var user models.User
 	HashedPassword, err := bcrypt.GenerateFromPassword([]byte(registerData.Password), bcrypt.DefaultCost)
 	if err != nil {
+		if errors.Is(err, bcrypt.ErrPasswordTooLong) {
+			return dto.UserRes{}, apperrors.ErrBadRequestData
+		}
 		return dto.UserRes{}, fmt.Errorf("hash registration password: %w", err)
 	}
 	registerData.Password = string(HashedPassword)
 
-	user.Email = registerData.Email
-	user.FullName = registerData.FullName
+	user.Email = normalizedEmail
+	user.FullName = trimmedName
 	user.HashedPassword = registerData.Password
 
 	user, err = US.UP.AddUser(ctx, user)
@@ -61,6 +99,7 @@ func (US *UserService) RegisterUser(ctx context.Context, registerData dto.Regist
 
 	var ResUser = dto.UserRes{
 		Id:       user.Id,
+		Email:    user.Email,
 		FullName: user.FullName,
 		Role:     user.Role,
 	}
@@ -78,8 +117,10 @@ func (US *UserService) UpdateUserData(ctx context.Context, UpdateUserData dto.Up
 
 	var UpdateData models.UpdateUserData
 
-	UpdateData.FullName = UpdateUserData.FullName
-	UpdateData.Email = UpdateUserData.Email
+	UpdateData.FullName = strings.TrimSpace(UpdateUserData.FullName)
+	if UpdateUserData.Email != "" {
+		UpdateData.Email = util.NormalizeEmail(UpdateUserData.Email)
+	}
 
 	if UpdateUserData.NewPassword != "" {
 
@@ -96,6 +137,9 @@ func (US *UserService) UpdateUserData(ctx context.Context, UpdateUserData dto.Up
 		HashedPassword, err := bcrypt.GenerateFromPassword([]byte(UpdateUserData.NewPassword), bcrypt.DefaultCost)
 
 		if err != nil {
+			if errors.Is(err, bcrypt.ErrPasswordTooLong) {
+				return apperrors.ErrBadRequestData
+			}
 			return fmt.Errorf("hash updated password: %w", err)
 		}
 

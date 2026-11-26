@@ -34,6 +34,11 @@ func HashRefreshToken(token string) string {
 	return hex.EncodeToString(hash[:])
 }
 
+// NormalizeEmail canonicalizes email addresses for consistent storage and lookup.
+func NormalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
 func UpdateMovieReqToMap(req dto.UpdateMovieReq) map[string]interface{} {
 	fields := make(map[string]interface{})
 

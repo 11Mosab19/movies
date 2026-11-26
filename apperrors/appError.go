@@ -116,8 +116,6 @@ var (
 
 	ErrGenerateRefreshToken = ErrInternalServerError
 
-	ErrGenerateAccessToken = ErrInternalServerError
-
 	ErrInvalidRefreshToken = &AppError{
 		Code:    http.StatusUnauthorized,
 		Message: "invalid refresh token",
@@ -126,6 +124,16 @@ var (
 	ErrRefreshTokenExpired = &AppError{
 		Code:    http.StatusUnauthorized,
 		Message: "refresh token expired",
+	}
+
+	ErrRefreshTokenReused = &AppError{
+		Code:    http.StatusUnauthorized,
+		Message: "refresh token reuse detected",
+	}
+
+	ErrTooManyRequests = &AppError{
+		Code:    http.StatusTooManyRequests,
+		Message: "too many requests",
 	}
 
 	ErrMovieAlreadyInWatchList = &AppError{

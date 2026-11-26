@@ -8,7 +8,7 @@ import (
 // Authentication DTOs are used by registration, login, and refresh-token endpoints.
 type RegisterUserReq struct {
 	Email                string `json:"email" binding:"required,email"`
-	Password             string `json:"password" binding:"required,min=8"`
+	Password             string `json:"password" binding:"required,min=8,max=72"`
 	ConfirmationPassword string `json:"confirmation_password" binding:"required,eqfield=Password"`
 	FullName             string `json:"full_name" binding:"required"`
 }
@@ -18,31 +18,26 @@ type LoginRequest struct {
 	Password string `json:"password" binding:"required"`
 }
 
-type SetPasswordRequest struct {
-	NewPassword          string `json:"new_password" binding:"required,min=8"`
-	ConfirmationPassword string `json:"confirmation_password" binding:"required,eqfield=NewPassword"`
-}
-
-type RefreshTokenRequest struct {
-	RefreshToken string `json:"refresh_token" binding:"required"`
-}
-
-type LogoutRequest = RefreshTokenRequest
-
 type LoginResponse struct {
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
-	TokenType    string `json:"token_type"`
+	ID       int    `json:"id"`
+	Email    string `json:"email"`
+	Role     string `json:"role"`
+	FullName string `json:"full_name"`
+	Message  string `json:"message"`
 }
 
-// Token is used internally while creating an access token.
+type MessageResponse struct {
+	Message string `json:"message"`
+}
+
+// Token is used internally while creating an access token and must never serialize to JSON.
 type Token struct {
-	Key string `json:"token"`
+	Key string `json:"-"`
 }
 
 // User DTOs are used by account and profile endpoints.
 type UpdateUserRequest struct {
-	NewPassword string `json:"new_password" binding:"omitempty,min=8"`
+	NewPassword string `json:"new_password" binding:"omitempty,min=8,max=72"`
 	OldPassword string `json:"old_password"`
 	FullName    string `json:"full_name"`
 	Email       string `json:"email" binding:"omitempty,email"`
@@ -54,6 +49,7 @@ type DeleteUserReq struct {
 
 type UserRes struct {
 	Id       int    `json:"id"`
+	Email    string `json:"email"`
 	Role     string `json:"role"`
 	FullName string `json:"full_name"`
 }

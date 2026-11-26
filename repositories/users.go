@@ -97,17 +97,21 @@ func (UP *UserRepo) UpdateUser(ctx context.Context, id int, UserData models.Upda
 }
 
 func (UR *UserRepo) GetUserByEmail(ctx context.Context, UserEmail string) (models.User, error) {
-	GetUserQuery := `SELECT id, role, hashed_password, full_name FROM users WHERE email = $1;`
+	GetUserQuery := `SELECT id, email, role, hashed_password, full_name FROM users WHERE LOWER(email) = LOWER($1);`
 	var UserData models.User
-	err := UR.DB.DB.QueryRowContext(ctx, GetUserQuery, UserEmail).Scan(&UserData.Id, &UserData.Role, &UserData.HashedPassword, &UserData.FullName)
+	err := UR.DB.DB.QueryRowContext(ctx, GetUserQuery, UserEmail).Scan(
+		&UserData.Id,
+		&UserData.Email,
+		&UserData.Role,
+		&UserData.HashedPassword,
+		&UserData.FullName,
+	)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return models.User{}, apperrors.ErrUserNotFound
 		}
 		return models.User{}, err
 	}
-
-	UserData.Email = UserEmail
 
 	return UserData, nil
 }

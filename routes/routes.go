@@ -16,14 +16,15 @@ func RegisterRoutes(
 	actorHandler *handlers.ActorHandler,
 	reviewHandler *handlers.ReviewHandler,
 	watchListHandler *handlers.WatchListHandler,
+	authRateLimiters middlewares.AuthRateLimiters,
 ) {
-	RegisterAuthRoutes(router, authHandler)
+	RegisterAuthRoutes(router, authHandler, authRateLimiters)
 
 	registerPublicRoutes(router, userHandler, movieHandler, actorHandler, reviewHandler)
 
 	userRoutes := router.Group("")
 	userRoutes.Use(authMiddleware.LoginRequired())
-	registerUserRoutes(userRoutes, userHandler, reviewHandler, watchListHandler)
+	registerUserRoutes(userRoutes, userHandler, reviewHandler, watchListHandler, authRateLimiters.Password)
 
 	adminRoutes := router.Group("")
 	adminRoutes.Use(authMiddleware.LoginRequired(), authMiddleware.RequireRole("admin"))
@@ -59,10 +60,16 @@ func registerUserRoutes(
 	userHandler *handlers.UserHandler,
 	reviewHandler *handlers.ReviewHandler,
 	watchListHandler *handlers.WatchListHandler,
+	passwordRateLimit gin.HandlerFunc,
 ) {
 	router.GET("/users/me", userHandler.GetUserProfile)
-	router.PATCH("/users/me", userHandler.UpdateUser)
-	router.DELETE("/users/me", userHandler.DeleteUser)
+	if passwordRateLimit != nil {
+		router.PATCH("/users/me", passwordRateLimit, userHandler.UpdateUser)
+		router.DELETE("/users/me", passwordRateLimit, userHandler.DeleteUser)
+	} else {
+		router.PATCH("/users/me", userHandler.UpdateUser)
+		router.DELETE("/users/me", userHandler.DeleteUser)
+	}
 
 	router.POST("/movies/:id/reviews", reviewHandler.CreateReview)
 	router.PATCH("/reviews/:id", reviewHandler.UpdateReview)

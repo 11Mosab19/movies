@@ -80,8 +80,8 @@ type ActorSummary struct {
 }
 
 type Claims struct {
-	UserId int
-	Role   string
+	UserId int    `json:"user_id"`
+	Role   string `json:"role"`
 	jwt.RegisteredClaims
 }
 
@@ -143,9 +143,19 @@ type UpdateUserData struct {
 }
 
 type RefreshToken struct {
-	Id          int
-	UserID      int
-	ExpiresAt   time.Time
-	Created_at  time.Time
-	HashedToken string
+	Id                int64
+	UserID            int
+	FamilyID          string
+	ExpiresAt         time.Time
+	AbsoluteExpiresAt time.Time
+	RevokedAt         *time.Time
+	ReplacedByHash    *string
+	CreatedAt         time.Time
+	HashedToken       string
+}
+
+type RefreshRotationResult struct {
+	User      User
+	FamilyID  string
+	ExpiresAt time.Time
 }

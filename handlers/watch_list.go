@@ -3,6 +3,7 @@ package handlers
 import (
 	"movies/apperrors"
 	"movies/dto"
+	"movies/middlewares"
 	"movies/services"
 	"net/http"
 	"strconv"
@@ -27,17 +28,9 @@ func (WlH *WatchListHandler) AddMovieToWL(c *gin.Context) {
 		return
 	}
 
-	userId, exists := c.Get("userId")
-
-	if !exists {
-		c.Error(apperrors.ErrUnauthorized)
-		c.Abort()
-		return
-	}
-
-	userID, ok := userId.(int)
-	if !ok {
-		c.Error(apperrors.ErrUnauthorized)
+	userID, err := middlewares.GetUserID(c)
+	if err != nil {
+		c.Error(err)
 		c.Abort()
 		return
 	}
@@ -55,17 +48,9 @@ func (WlH *WatchListHandler) AddMovieToWL(c *gin.Context) {
 func (WlH *WatchListHandler) GetUserWatchList(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	userId, exists := c.Get("userId")
-
-	if !exists {
-		c.Error(apperrors.ErrUnauthorized)
-		c.Abort()
-		return
-	}
-
-	userID, ok := userId.(int)
-	if !ok {
-		c.Error(apperrors.ErrUnauthorized)
+	userID, err := middlewares.GetUserID(c)
+	if err != nil {
+		c.Error(err)
 		c.Abort()
 		return
 	}
@@ -93,17 +78,9 @@ func (WlH *WatchListHandler) RemoveMovieFromWL(c *gin.Context) {
 		return
 	}
 
-	userId, exists := c.Get("userId")
-
-	if !exists {
-		c.Error(apperrors.ErrUnauthorized)
-		c.Abort()
-		return
-	}
-
-	userID, ok := userId.(int)
-	if !ok {
-		c.Error(apperrors.ErrUnauthorized)
+	userID, err := middlewares.GetUserID(c)
+	if err != nil {
+		c.Error(err)
 		c.Abort()
 		return
 	}
@@ -129,17 +106,9 @@ func (WlH *WatchListHandler) SetWatchListStatus(c *gin.Context) {
 		return
 	}
 
-	userId, exists := c.Get("userId")
-
-	if !exists {
-		c.Error(apperrors.ErrUnauthorized)
-		c.Abort()
-		return
-	}
-
-	userID, ok := userId.(int)
-	if !ok {
-		c.Error(apperrors.ErrUnauthorized)
+	userID, err := middlewares.GetUserID(c)
+	if err != nil {
+		c.Error(err)
 		c.Abort()
 		return
 	}

@@ -3,6 +3,7 @@ package handlers
 import (
 	"movies/apperrors"
 	"movies/dto"
+	"movies/middlewares"
 	"movies/services"
 	"net/http"
 	"strconv"
@@ -19,24 +20,16 @@ func (RH *ReviewHandler) CreateReview(c *gin.Context) {
 
 	ctx := c.Request.Context()
 
-	userId, exists := c.Get("userId")
-
-	if !exists {
-		c.Error(apperrors.ErrUnauthorized)
-		c.Abort()
-		return
-	}
-
-	userID, ok := userId.(int)
-	if !ok {
-		c.Error(apperrors.ErrUnauthorized)
+	userID, err := middlewares.GetUserID(c)
+	if err != nil {
+		c.Error(err)
 		c.Abort()
 		return
 	}
 
 	var reviewData dto.CreateReviewRequest
 
-	err := c.ShouldBindJSON(&reviewData)
+	err = c.ShouldBindJSON(&reviewData)
 	if err != nil {
 		c.Error(apperrors.ErrBadRequestData)
 		c.Abort()
@@ -144,17 +137,9 @@ func (RH *ReviewHandler) UpdateReview(c *gin.Context) {
 		return
 	}
 
-	userId, exists := c.Get("userId")
-
-	if !exists {
-		c.Error(apperrors.ErrUnauthorized)
-		c.Abort()
-		return
-	}
-
-	userID, ok := userId.(int)
-	if !ok {
-		c.Error(apperrors.ErrUnauthorized)
+	userID, err := middlewares.GetUserID(c)
+	if err != nil {
+		c.Error(err)
 		c.Abort()
 		return
 	}
@@ -190,17 +175,9 @@ func (RH *ReviewHandler) DeleteReview(c *gin.Context) {
 		return
 	}
 
-	userId, exists := c.Get("userId")
-
-	if !exists {
-		c.Error(apperrors.ErrUnauthorized)
-		c.Abort()
-		return
-	}
-
-	userID, ok := userId.(int)
-	if !ok {
-		c.Error(apperrors.ErrUnauthorized)
+	userID, err := middlewares.GetUserID(c)
+	if err != nil {
+		c.Error(err)
 		c.Abort()
 		return
 	}
