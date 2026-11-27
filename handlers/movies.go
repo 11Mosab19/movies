@@ -25,6 +25,9 @@ type MovieServiceInterface interface {
 	ListMovies(ctx context.Context, query dto.MovieListQuery) (dto.PaginatedMoviesResponse, error)
 	UpdateMovie(ctx context.Context, movieID int, movieUpdateData dto.UpdateMovieReq, image io.Reader) error
 	DeleteMovie(ctx context.Context, movieID int) error
+	AddActorToMovie(ctx context.Context, movieID int, req dto.AddMovieActorReq) error
+	UpdateMovieActor(ctx context.Context, movieID int, actorID int, req dto.UpdateMovieActorReq) error
+	RemoveActorFromMovie(ctx context.Context, movieID int, actorID int) error
 }
 
 type MovieHandler struct {
@@ -269,6 +272,91 @@ func (MH *MovieHandler) DeleteMovie(c *gin.Context) {
 	}
 
 	if err = MH.MS.DeleteMovie(ctx, movieId); err != nil {
+		c.Error(err)
+		c.Abort()
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
+func (MH *MovieHandler) AddActorToMovie(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	movieId, err := strconv.Atoi(c.Param("id"))
+	if err != nil || movieId <= 0 {
+		c.Error(apperrors.ErrBadRequestData)
+		c.Abort()
+		return
+	}
+
+	var req dto.AddMovieActorReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.Error(apperrors.ErrBadRequestData)
+		c.Abort()
+		return
+	}
+
+	if err := MH.MS.AddActorToMovie(ctx, movieId, req); err != nil {
+		c.Error(err)
+		c.Abort()
+		return
+	}
+
+	c.Status(http.StatusCreated)
+}
+
+func (MH *MovieHandler) UpdateMovieActor(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	movieId, err := strconv.Atoi(c.Param("id"))
+	if err != nil || movieId <= 0 {
+		c.Error(apperrors.ErrBadRequestData)
+		c.Abort()
+		return
+	}
+
+	actorId, err := strconv.Atoi(c.Param("actor_id"))
+	if err != nil || actorId <= 0 {
+		c.Error(apperrors.ErrBadRequestData)
+		c.Abort()
+		return
+	}
+
+	var req dto.UpdateMovieActorReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.Error(apperrors.ErrBadRequestData)
+		c.Abort()
+		return
+	}
+
+	if err := MH.MS.UpdateMovieActor(ctx, movieId, actorId, req); err != nil {
+		c.Error(err)
+		c.Abort()
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
+func (MH *MovieHandler) RemoveActorFromMovie(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	movieId, err := strconv.Atoi(c.Param("id"))
+	if err != nil || movieId <= 0 {
+		c.Error(apperrors.ErrBadRequestData)
+		c.Abort()
+		return
+	}
+
+	actorId, err := strconv.Atoi(c.Param("actor_id"))
+	if err != nil || actorId <= 0 {
+		c.Error(apperrors.ErrBadRequestData)
+		c.Abort()
+		return
+	}
+
+	if err := MH.MS.RemoveActorFromMovie(ctx, movieId, actorId); err != nil {
 		c.Error(err)
 		c.Abort()
 		return

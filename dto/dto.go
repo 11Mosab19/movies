@@ -153,6 +153,17 @@ type ActorInMovieRes struct {
 	CharacterName string `json:"character_name"`
 }
 
+type AddMovieActorReq struct {
+	ActorID       int     `json:"actor_id" binding:"required,gt=0"`
+	Role          string  `json:"role" binding:"required"`
+	CharacterName *string `json:"character_name"`
+}
+
+type UpdateMovieActorReq struct {
+	Role          *string `json:"role"`
+	CharacterName *string `json:"character_name"`
+}
+
 // Actor DTOs are used by multipart actor endpoints and actor responses.
 type AddActorReq struct {
 	Name        string                `form:"name" binding:"required"`

@@ -165,4 +165,19 @@ var (
 		Code:    http.StatusBadRequest,
 		Message: "invalid watch list movie status",
 	}
+
+	ErrActorAlreadyInMovie = &AppError{
+		Code:    http.StatusConflict,
+		Message: "actor is already in movie",
+	}
+
+	ErrMovieActorNotFound = &AppError{
+		Code:    http.StatusNotFound,
+		Message: "movie actor entry not found",
+	}
+
+	ErrInvalidActorRole = &AppError{
+		Code:    http.StatusBadRequest,
+		Message: "invalid actor role",
+	}
 )

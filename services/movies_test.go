@@ -27,6 +27,13 @@ type fakeMovieRepo struct {
 	lastCategory   string
 	lastLimit      int
 	lastOffset     int
+	addActorErr    error
+	updateActorErr error
+	removeActorErr error
+	lastAddedActor models.MovieActor
+	lastUpdateData models.UpdateMovieActorData
+	lastMovieID    int
+	lastActorID    int
 }
 
 func (f *fakeMovieRepo) AddMovie(ctx context.Context, movie models.Movie) error { return nil }
@@ -54,6 +61,21 @@ func (f *fakeMovieRepo) GetMoviesByIds(ctx context.Context, ids []int) ([]models
 }
 func (f *fakeMovieRepo) UpdateMovie(ctx context.Context, id int, fields map[string]interface{}) error {
 	return nil
+}
+func (f *fakeMovieRepo) AddActorToMovie(ctx context.Context, movieActor models.MovieActor) error {
+	f.lastAddedActor = movieActor
+	return f.addActorErr
+}
+func (f *fakeMovieRepo) UpdateMovieActor(ctx context.Context, movieID int, actorID int, data models.UpdateMovieActorData) error {
+	f.lastMovieID = movieID
+	f.lastActorID = actorID
+	f.lastUpdateData = data
+	return f.updateActorErr
+}
+func (f *fakeMovieRepo) RemoveActorFromMovie(ctx context.Context, movieID int, actorID int) error {
+	f.lastMovieID = movieID
+	f.lastActorID = actorID
+	return f.removeActorErr
 }
 
 func (f *fakeMovieRepo) GetPopularMovies(ctx context.Context, limit int) ([]models.PopularMovie, error) {
@@ -292,6 +314,103 @@ func TestMovieServiceListMovies(t *testing.T) {
 		}
 		if _, err := svc.ListMovies(context.Background(), dto.MovieListQuery{Category: "InvalidCategory", Page: 1, Limit: 10}); !errors.Is(err, apperrors.ErrInvalidCategoryInput) {
 			t.Fatalf("invalid category err = %v, want %v", err, apperrors.ErrInvalidCategoryInput)
+		}
+	})
+}
+
+func TestMovieServiceMovieActors(t *testing.T) {
+	t.Run("AddActorToMovie validates role, trims character name, and propagates repo errors", func(t *testing.T) {
+		repo := &fakeMovieRepo{}
+		svc := &MovieService{MR: repo}
+
+		charName := "  Dom Cobb  "
+		if err := svc.AddActorToMovie(context.Background(), 5, dto.AddMovieActorReq{
+			ActorID:       7,
+			Role:          " star ",
+			CharacterName: &charName,
+		}); err != nil {
+			t.Fatalf("AddActorToMovie failed: %v", err)
+		}
+		if repo.lastAddedActor.MovieID != 5 || repo.lastAddedActor.ActorID != 7 || repo.lastAddedActor.Role != "star" || repo.lastAddedActor.CharacterName == nil || *repo.lastAddedActor.CharacterName != "Dom Cobb" {
+			t.Fatalf("unexpected movie actor passed to repo: %+v", repo.lastAddedActor)
+		}
+
+		// Whitespace-only character_name becomes nil
+		blank := "   "
+		if err := svc.AddActorToMovie(context.Background(), 5, dto.AddMovieActorReq{
+			ActorID:       8,
+			Role:          "guest",
+			CharacterName: &blank,
+		}); err != nil {
+			t.Fatalf("AddActorToMovie blank char failed: %v", err)
+		}
+		if repo.lastAddedActor.CharacterName != nil {
+			t.Fatalf("expected nil CharacterName for blank input, got %v", *repo.lastAddedActor.CharacterName)
+		}
+
+		// Invalid role rejected
+		if err := svc.AddActorToMovie(context.Background(), 5, dto.AddMovieActorReq{
+			ActorID: 7,
+			Role:    "lead",
+		}); !errors.Is(err, apperrors.ErrInvalidActorRole) {
+			t.Fatalf("err = %v, want %v", err, apperrors.ErrInvalidActorRole)
+		}
+
+		// Propagates movie not found, actor not found, duplicate
+		for _, wantErr := range []error{apperrors.ErrMovieNotFound, apperrors.ErrActorNotFound, apperrors.ErrActorAlreadyInMovie} {
+			repo.addActorErr = wantErr
+			err := svc.AddActorToMovie(context.Background(), 5, dto.AddMovieActorReq{ActorID: 7, Role: "star"})
+			if !errors.Is(err, wantErr) {
+				t.Fatalf("err = %v, want %v", err, wantErr)
+			}
+		}
+	})
+
+	t.Run("UpdateMovieActor validates fields and propagates ErrMovieActorNotFound", func(t *testing.T) {
+		repo := &fakeMovieRepo{}
+		svc := &MovieService{MR: repo}
+
+		if err := svc.UpdateMovieActor(context.Background(), 5, 7, dto.UpdateMovieActorReq{}); !errors.Is(err, apperrors.ErrEmptyUpdate) {
+			t.Fatalf("empty update err = %v, want %v", err, apperrors.ErrEmptyUpdate)
+		}
+
+		badRole := "cameo"
+		if err := svc.UpdateMovieActor(context.Background(), 5, 7, dto.UpdateMovieActorReq{Role: &badRole}); !errors.Is(err, apperrors.ErrInvalidActorRole) {
+			t.Fatalf("invalid role err = %v, want %v", err, apperrors.ErrInvalidActorRole)
+		}
+
+		role := "guest"
+		charName := "  Eames  "
+		if err := svc.UpdateMovieActor(context.Background(), 5, 7, dto.UpdateMovieActorReq{
+			Role:          &role,
+			CharacterName: &charName,
+		}); err != nil {
+			t.Fatalf("UpdateMovieActor failed: %v", err)
+		}
+		if repo.lastMovieID != 5 || repo.lastActorID != 7 || *repo.lastUpdateData.Role != "guest" || *repo.lastUpdateData.CharacterName != "Eames" {
+			t.Fatalf("unexpected update data: movie=%d actor=%d data=%+v", repo.lastMovieID, repo.lastActorID, repo.lastUpdateData)
+		}
+
+		repo.updateActorErr = apperrors.ErrMovieActorNotFound
+		if err := svc.UpdateMovieActor(context.Background(), 5, 99, dto.UpdateMovieActorReq{Role: &role}); !errors.Is(err, apperrors.ErrMovieActorNotFound) {
+			t.Fatalf("missing relation err = %v, want %v", err, apperrors.ErrMovieActorNotFound)
+		}
+	})
+
+	t.Run("RemoveActorFromMovie validates IDs and propagates ErrMovieActorNotFound", func(t *testing.T) {
+		repo := &fakeMovieRepo{}
+		svc := &MovieService{MR: repo}
+
+		if err := svc.RemoveActorFromMovie(context.Background(), 5, 7); err != nil {
+			t.Fatalf("RemoveActorFromMovie failed: %v", err)
+		}
+		if repo.lastMovieID != 5 || repo.lastActorID != 7 {
+			t.Fatalf("unexpected IDs: movie=%d actor=%d", repo.lastMovieID, repo.lastActorID)
+		}
+
+		repo.removeActorErr = apperrors.ErrMovieActorNotFound
+		if err := svc.RemoveActorFromMovie(context.Background(), 5, 99); !errors.Is(err, apperrors.ErrMovieActorNotFound) {
+			t.Fatalf("missing relation err = %v, want %v", err, apperrors.ErrMovieActorNotFound)
 		}
 	})
 }

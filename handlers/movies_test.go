@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,9 +19,12 @@ import (
 )
 
 type stubMovieService struct {
-	getHomeFn      func(ctx context.Context) (dto.HomeResponse, error)
-	getMovieByIDFn func(ctx context.Context, movieID int) (dto.MovieDetailsResponse, error)
-	listMoviesFn   func(ctx context.Context, query dto.MovieListQuery) (dto.PaginatedMoviesResponse, error)
+	getHomeFn              func(ctx context.Context) (dto.HomeResponse, error)
+	getMovieByIDFn         func(ctx context.Context, movieID int) (dto.MovieDetailsResponse, error)
+	listMoviesFn           func(ctx context.Context, query dto.MovieListQuery) (dto.PaginatedMoviesResponse, error)
+	addActorToMovieFn      func(ctx context.Context, movieID int, req dto.AddMovieActorReq) error
+	updateMovieActorFn     func(ctx context.Context, movieID int, actorID int, req dto.UpdateMovieActorReq) error
+	removeActorFromMovieFn func(ctx context.Context, movieID int, actorID int) error
 }
 
 func (s *stubMovieService) AddMovie(ctx context.Context, movieData dto.MovieReq, image io.Reader) error {
@@ -61,6 +65,24 @@ func (s *stubMovieService) ListMovies(ctx context.Context, query dto.MovieListQu
 		return s.listMoviesFn(ctx, query)
 	}
 	return dto.PaginatedMoviesResponse{}, nil
+}
+func (s *stubMovieService) AddActorToMovie(ctx context.Context, movieID int, req dto.AddMovieActorReq) error {
+	if s.addActorToMovieFn != nil {
+		return s.addActorToMovieFn(ctx, movieID, req)
+	}
+	return nil
+}
+func (s *stubMovieService) UpdateMovieActor(ctx context.Context, movieID int, actorID int, req dto.UpdateMovieActorReq) error {
+	if s.updateMovieActorFn != nil {
+		return s.updateMovieActorFn(ctx, movieID, actorID, req)
+	}
+	return nil
+}
+func (s *stubMovieService) RemoveActorFromMovie(ctx context.Context, movieID int, actorID int) error {
+	if s.removeActorFromMovieFn != nil {
+		return s.removeActorFromMovieFn(ctx, movieID, actorID)
+	}
+	return nil
 }
 
 func TestMovieHandlerGetHome(t *testing.T) {
@@ -287,6 +309,165 @@ func TestMovieHandlerGetMoviesSearchAndPagination(t *testing.T) {
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("GET %s status = %d, want 400", url, rec.Code)
 			}
+		}
+	})
+}
+
+func TestMovieHandlerMovieActors(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("POST /movies/:id/actors handles success, 404, 409, and 400", func(t *testing.T) {
+		relations := map[string]bool{}
+		existingMovies := map[int]bool{5: true}
+		existingActors := map[int]bool{7: true}
+
+		handler := &MovieHandler{
+			MS: &stubMovieService{
+				addActorToMovieFn: func(ctx context.Context, movieID int, req dto.AddMovieActorReq) error {
+					if !existingMovies[movieID] {
+						return apperrors.ErrMovieNotFound
+					}
+					if !existingActors[req.ActorID] {
+						return apperrors.ErrActorNotFound
+					}
+					if req.Role != "star" && req.Role != "guest" {
+						return apperrors.ErrInvalidActorRole
+					}
+					key := "5:7"
+					if relations[key] {
+						return apperrors.ErrActorAlreadyInMovie
+					}
+					relations[key] = true
+					return nil
+				},
+			},
+		}
+
+		router := gin.New()
+		router.Use(middlewares.ErrorMiddleWare())
+		router.POST("/movies/:id/actors", handler.AddActorToMovie)
+
+		// Success -> 201
+		req := httptest.NewRequest(http.MethodPost, "/movies/5/actors", bytes.NewBufferString(`{"actor_id":7,"role":"star","character_name":"Dom Cobb"}`))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want 201 (%s)", rec.Code, rec.Body.String())
+		}
+
+		// Duplicate -> 409
+		dupReq := httptest.NewRequest(http.MethodPost, "/movies/5/actors", bytes.NewBufferString(`{"actor_id":7,"role":"star"}`))
+		dupReq.Header.Set("Content-Type", "application/json")
+		dupRec := httptest.NewRecorder()
+		router.ServeHTTP(dupRec, dupReq)
+		if dupRec.Code != http.StatusConflict {
+			t.Fatalf("duplicate status = %d, want 409 (%s)", dupRec.Code, dupRec.Body.String())
+		}
+
+		// Missing movie -> 404
+		missingMovieReq := httptest.NewRequest(http.MethodPost, "/movies/999/actors", bytes.NewBufferString(`{"actor_id":7,"role":"star"}`))
+		missingMovieReq.Header.Set("Content-Type", "application/json")
+		missingMovieRec := httptest.NewRecorder()
+		router.ServeHTTP(missingMovieRec, missingMovieReq)
+		if missingMovieRec.Code != http.StatusNotFound {
+			t.Fatalf("missing movie status = %d, want 404", missingMovieRec.Code)
+		}
+
+		// Missing actor -> 404
+		missingActorReq := httptest.NewRequest(http.MethodPost, "/movies/5/actors", bytes.NewBufferString(`{"actor_id":999,"role":"star"}`))
+		missingActorReq.Header.Set("Content-Type", "application/json")
+		missingActorRec := httptest.NewRecorder()
+		router.ServeHTTP(missingActorRec, missingActorReq)
+		if missingActorRec.Code != http.StatusNotFound {
+			t.Fatalf("missing actor status = %d, want 404", missingActorRec.Code)
+		}
+
+		// Invalid movie ID / JSON -> 400
+		badReq := httptest.NewRequest(http.MethodPost, "/movies/abc/actors", bytes.NewBufferString(`{"actor_id":7,"role":"star"}`))
+		badReq.Header.Set("Content-Type", "application/json")
+		badRec := httptest.NewRecorder()
+		router.ServeHTTP(badRec, badReq)
+		if badRec.Code != http.StatusBadRequest {
+			t.Fatalf("invalid movie id status = %d, want 400", badRec.Code)
+		}
+	})
+
+	t.Run("PATCH /movies/:id/actors/:actor_id updates relation and rejects missing/empty/invalid", func(t *testing.T) {
+		handler := &MovieHandler{
+			MS: &stubMovieService{
+				updateMovieActorFn: func(ctx context.Context, movieID int, actorID int, req dto.UpdateMovieActorReq) error {
+					if req.Role == nil && req.CharacterName == nil {
+						return apperrors.ErrEmptyUpdate
+					}
+					if movieID != 5 || actorID != 7 {
+						return apperrors.ErrMovieActorNotFound
+					}
+					return nil
+				},
+			},
+		}
+
+		router := gin.New()
+		router.Use(middlewares.ErrorMiddleWare())
+		router.PATCH("/movies/:id/actors/:actor_id", handler.UpdateMovieActor)
+
+		// Success -> 204
+		req := httptest.NewRequest(http.MethodPatch, "/movies/5/actors/7", bytes.NewBufferString(`{"role":"guest","character_name":"Mal"}`))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("status = %d, want 204 (%s)", rec.Code, rec.Body.String())
+		}
+
+		// Missing relation -> 404
+		missingReq := httptest.NewRequest(http.MethodPatch, "/movies/5/actors/99", bytes.NewBufferString(`{"role":"guest"}`))
+		missingReq.Header.Set("Content-Type", "application/json")
+		missingRec := httptest.NewRecorder()
+		router.ServeHTTP(missingRec, missingReq)
+		if missingRec.Code != http.StatusNotFound {
+			t.Fatalf("missing relation status = %d, want 404", missingRec.Code)
+		}
+
+		// Empty update -> 400
+		emptyReq := httptest.NewRequest(http.MethodPatch, "/movies/5/actors/7", bytes.NewBufferString(`{}`))
+		emptyReq.Header.Set("Content-Type", "application/json")
+		emptyRec := httptest.NewRecorder()
+		router.ServeHTTP(emptyRec, emptyReq)
+		if emptyRec.Code != http.StatusBadRequest {
+			t.Fatalf("empty update status = %d, want 400", emptyRec.Code)
+		}
+	})
+
+	t.Run("DELETE /movies/:id/actors/:actor_id deletes relation and returns 404 when missing", func(t *testing.T) {
+		handler := &MovieHandler{
+			MS: &stubMovieService{
+				removeActorFromMovieFn: func(ctx context.Context, movieID int, actorID int) error {
+					if movieID != 5 || actorID != 7 {
+						return apperrors.ErrMovieActorNotFound
+					}
+					return nil
+				},
+			},
+		}
+
+		router := gin.New()
+		router.Use(middlewares.ErrorMiddleWare())
+		router.DELETE("/movies/:id/actors/:actor_id", handler.RemoveActorFromMovie)
+
+		delReq := httptest.NewRequest(http.MethodDelete, "/movies/5/actors/7", nil)
+		delRec := httptest.NewRecorder()
+		router.ServeHTTP(delRec, delReq)
+		if delRec.Code != http.StatusNoContent {
+			t.Fatalf("delete status = %d, want 204", delRec.Code)
+		}
+
+		missingReq := httptest.NewRequest(http.MethodDelete, "/movies/5/actors/99", nil)
+		missingRec := httptest.NewRecorder()
+		router.ServeHTTP(missingRec, missingReq)
+		if missingRec.Code != http.StatusNotFound {
+			t.Fatalf("missing delete status = %d, want 404", missingRec.Code)
 		}
 	})
 }

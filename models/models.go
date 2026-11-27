@@ -132,6 +132,18 @@ type ActorInMovie struct {
 	CharacterName string
 }
 
+type MovieActor struct {
+	MovieID       int
+	ActorID       int
+	Role          string
+	CharacterName *string
+}
+
+type UpdateMovieActorData struct {
+	Role          *string
+	CharacterName *string
+}
+
 type ActorWithMovies struct {
 	Actor  Actor
 	Movies []MovieInActor

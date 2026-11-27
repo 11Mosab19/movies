@@ -551,3 +551,110 @@ func (MR *MoviesRepo) UpdateMovie(ctx context.Context, id int, fields map[string
 
 	return nil
 }
+
+func (MR *MoviesRepo) AddActorToMovie(ctx context.Context, movieActor models.MovieActor) error {
+	var exists int
+	if err := MR.DB.DB.QueryRowContext(ctx, `SELECT 1 FROM movies WHERE id = $1;`, movieActor.MovieID).Scan(&exists); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return apperrors.ErrMovieNotFound
+		}
+		return err
+	}
+
+	if err := MR.DB.DB.QueryRowContext(ctx, `SELECT 1 FROM actors WHERE id = $1;`, movieActor.ActorID).Scan(&exists); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return apperrors.ErrActorNotFound
+		}
+		return err
+	}
+
+	var characterName any
+	if movieActor.CharacterName != nil {
+		characterName = *movieActor.CharacterName
+	}
+
+	insertQuery := `INSERT INTO movie_actors (movie_id, actor_id, role, character_name) VALUES ($1, $2, $3, $4);`
+	if _, err := MR.DB.DB.ExecContext(ctx, insertQuery, movieActor.MovieID, movieActor.ActorID, movieActor.Role, characterName); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "23505":
+				return apperrors.ErrActorAlreadyInMovie
+			case "23503":
+				if strings.Contains(pgErr.ConstraintName, "actor") {
+					return apperrors.ErrActorNotFound
+				}
+				return apperrors.ErrMovieNotFound
+			}
+		}
+		return err
+	}
+
+	return nil
+}
+
+func (MR *MoviesRepo) UpdateMovieActor(ctx context.Context, movieID int, actorID int, data models.UpdateMovieActorData) error {
+	var queryBuilder strings.Builder
+	queryBuilder.WriteString("UPDATE movie_actors SET ")
+
+	args := make([]any, 0, 4)
+	argID := 1
+
+	if data.Role != nil {
+		queryBuilder.WriteString(fmt.Sprintf("role = $%d, ", argID))
+		args = append(args, *data.Role)
+		argID++
+	}
+
+	if data.CharacterName != nil {
+		var charName any
+		if *data.CharacterName != "" {
+			charName = *data.CharacterName
+		}
+		queryBuilder.WriteString(fmt.Sprintf("character_name = $%d, ", argID))
+		args = append(args, charName)
+		argID++
+	}
+
+	if len(args) == 0 {
+		return apperrors.ErrEmptyUpdate
+	}
+
+	query := strings.TrimSuffix(queryBuilder.String(), ", ")
+	query += fmt.Sprintf(" WHERE movie_id = $%d AND actor_id = $%d;", argID, argID+1)
+	args = append(args, movieID, actorID)
+
+	result, err := MR.DB.DB.ExecContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowsAffected == 0 {
+		return apperrors.ErrMovieActorNotFound
+	}
+
+	return nil
+}
+
+func (MR *MoviesRepo) RemoveActorFromMovie(ctx context.Context, movieID int, actorID int) error {
+	deleteQuery := `DELETE FROM movie_actors WHERE movie_id = $1 AND actor_id = $2;`
+
+	result, err := MR.DB.DB.ExecContext(ctx, deleteQuery, movieID, actorID)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowsAffected == 0 {
+		return apperrors.ErrMovieActorNotFound
+	}
+
+	return nil
+}

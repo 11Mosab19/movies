@@ -36,6 +36,9 @@ type MovieRepository interface {
 	SearchMovies(ctx context.Context, search string, category string, limit int, offset int) ([]models.Movie, int, error)
 	GetMoviesByIds(ctx context.Context, ids []int) ([]models.Movie, error)
 	UpdateMovie(ctx context.Context, id int, fields map[string]interface{}) error
+	AddActorToMovie(ctx context.Context, movieActor models.MovieActor) error
+	UpdateMovieActor(ctx context.Context, movieID int, actorID int, data models.UpdateMovieActorData) error
+	RemoveActorFromMovie(ctx context.Context, movieID int, actorID int) error
 }
 
 type MovieService struct {
@@ -451,4 +454,68 @@ func (MS *MovieService) GetMoviesByIds(ctx context.Context, MoviesIds []int) ([]
 	}
 
 	return MoviesToReturn, nil
+}
+
+func isValidActorRole(role string) bool {
+	return role == "star" || role == "guest"
+}
+
+func (MS *MovieService) AddActorToMovie(ctx context.Context, movieID int, req dto.AddMovieActorReq) error {
+	if movieID <= 0 || req.ActorID <= 0 {
+		return apperrors.ErrBadRequestData
+	}
+
+	role := strings.TrimSpace(req.Role)
+	if !isValidActorRole(role) {
+		return apperrors.ErrInvalidActorRole
+	}
+
+	var characterName *string
+	if req.CharacterName != nil {
+		trimmed := strings.TrimSpace(*req.CharacterName)
+		if trimmed != "" {
+			characterName = &trimmed
+		}
+	}
+
+	return MS.MR.AddActorToMovie(ctx, models.MovieActor{
+		MovieID:       movieID,
+		ActorID:       req.ActorID,
+		Role:          role,
+		CharacterName: characterName,
+	})
+}
+
+func (MS *MovieService) UpdateMovieActor(ctx context.Context, movieID int, actorID int, req dto.UpdateMovieActorReq) error {
+	if movieID <= 0 || actorID <= 0 {
+		return apperrors.ErrBadRequestData
+	}
+
+	if req.Role == nil && req.CharacterName == nil {
+		return apperrors.ErrEmptyUpdate
+	}
+
+	var data models.UpdateMovieActorData
+	if req.Role != nil {
+		role := strings.TrimSpace(*req.Role)
+		if !isValidActorRole(role) {
+			return apperrors.ErrInvalidActorRole
+		}
+		data.Role = &role
+	}
+
+	if req.CharacterName != nil {
+		trimmed := strings.TrimSpace(*req.CharacterName)
+		data.CharacterName = &trimmed
+	}
+
+	return MS.MR.UpdateMovieActor(ctx, movieID, actorID, data)
+}
+
+func (MS *MovieService) RemoveActorFromMovie(ctx context.Context, movieID int, actorID int) error {
+	if movieID <= 0 || actorID <= 0 {
+		return apperrors.ErrBadRequestData
+	}
+
+	return MS.MR.RemoveActorFromMovie(ctx, movieID, actorID)
 }

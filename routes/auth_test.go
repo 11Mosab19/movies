@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"movies/apperrors"
 	"movies/dto"
 	"movies/handlers"
 	"movies/middlewares"
@@ -53,9 +55,14 @@ func TestAuthRateLimitsWiredOnEndpoints(t *testing.T) {
 	}
 }
 
-type routeStubTokenVerifier struct{}
+type routeStubTokenVerifier struct {
+	verifyFn func(tokenString string) (*models.Claims, error)
+}
 
-func (routeStubTokenVerifier) VerifyToken(tokenString string) (*models.Claims, error) {
+func (s routeStubTokenVerifier) VerifyToken(tokenString string) (*models.Claims, error) {
+	if s.verifyFn != nil {
+		return s.verifyFn(tokenString)
+	}
 	return nil, nil
 }
 
@@ -107,6 +114,15 @@ func (routeStubMovieService) ListMovies(ctx context.Context, query dto.MovieList
 		},
 	}, nil
 }
+func (routeStubMovieService) AddActorToMovie(ctx context.Context, movieID int, req dto.AddMovieActorReq) error {
+	return nil
+}
+func (routeStubMovieService) UpdateMovieActor(ctx context.Context, movieID int, actorID int, req dto.UpdateMovieActorReq) error {
+	return nil
+}
+func (routeStubMovieService) RemoveActorFromMovie(ctx context.Context, movieID int, actorID int) error {
+	return nil
+}
 
 func TestHomeRouteIsPublic(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -140,5 +156,79 @@ func TestHomeRouteIsPublic(t *testing.T) {
 
 	if moviesRec.Code != http.StatusOK {
 		t.Fatalf("GET /movies without auth status = %d, want 200 (%s)", moviesRec.Code, moviesRec.Body.String())
+	}
+}
+
+func TestMovieActorRoutesRequireAdmin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	router := gin.New()
+	router.Use(middlewares.ErrorMiddleWare())
+
+	verifier := routeStubTokenVerifier{
+		verifyFn: func(tokenString string) (*models.Claims, error) {
+			switch tokenString {
+			case "admin-token":
+				return &models.Claims{UserId: 1, Role: "admin"}, nil
+			case "user-token":
+				return &models.Claims{UserId: 2, Role: "user"}, nil
+			default:
+				return nil, apperrors.ErrUnauthorized
+			}
+		},
+	}
+
+	RegisterRoutes(
+		router,
+		&middlewares.AuthMiddleware{AS: verifier},
+		&handlers.AuthHandler{},
+		&handlers.UserHandler{},
+		&handlers.MovieHandler{MS: routeStubMovieService{}},
+		&handlers.ActorHandler{},
+		&handlers.ReviewHandler{},
+		&handlers.WatchListHandler{},
+		middlewares.AuthRateLimiters{},
+	)
+
+	cases := []struct {
+		method string
+		path   string
+		body   string
+		status int
+	}{
+		{http.MethodPost, "/movies/5/actors", `{"actor_id":7,"role":"star","character_name":"Cobb"}`, http.StatusCreated},
+		{http.MethodPatch, "/movies/5/actors/7", `{"role":"guest"}`, http.StatusNoContent},
+		{http.MethodDelete, "/movies/5/actors/7", "", http.StatusNoContent},
+	}
+
+	for _, tc := range cases {
+		// Unauthenticated -> 401
+		unauthReq := httptest.NewRequest(tc.method, tc.path, bytes.NewBufferString(tc.body))
+		unauthReq.Header.Set("Content-Type", "application/json")
+		unauthRec := httptest.NewRecorder()
+		router.ServeHTTP(unauthRec, unauthReq)
+		if unauthRec.Code != http.StatusUnauthorized {
+			t.Fatalf("%s %s unauthenticated status = %d, want 401", tc.method, tc.path, unauthRec.Code)
+		}
+
+		// Non-admin user -> 403
+		userReq := httptest.NewRequest(tc.method, tc.path, bytes.NewBufferString(tc.body))
+		userReq.Header.Set("Content-Type", "application/json")
+		userReq.Header.Set("Authorization", "Bearer user-token")
+		userRec := httptest.NewRecorder()
+		router.ServeHTTP(userRec, userReq)
+		if userRec.Code != http.StatusForbidden {
+			t.Fatalf("%s %s user status = %d, want 403", tc.method, tc.path, userRec.Code)
+		}
+
+		// Admin -> expected success status
+		adminReq := httptest.NewRequest(tc.method, tc.path, bytes.NewBufferString(tc.body))
+		adminReq.Header.Set("Content-Type", "application/json")
+		adminReq.Header.Set("Authorization", "Bearer admin-token")
+		adminRec := httptest.NewRecorder()
+		router.ServeHTTP(adminRec, adminReq)
+		if adminRec.Code != tc.status {
+			t.Fatalf("%s %s admin status = %d, want %d (%s)", tc.method, tc.path, adminRec.Code, tc.status, adminRec.Body.String())
+		}
 	}
 }

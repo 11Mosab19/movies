@@ -5,10 +5,14 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"movies/apperrors"
 	"movies/database"
+	"movies/models"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type queryRecord struct {
@@ -17,14 +21,19 @@ type queryRecord struct {
 }
 
 type movieStubState struct {
-	lastQuery   string
-	lastLimit   int64
-	failQuery   bool
-	rows        [][]driver.Value
-	queries     []queryRecord
-	countResult int64
-	movieByID   [][]driver.Value
-	searchRows  [][]driver.Value
+	lastQuery    string
+	lastLimit    int64
+	failQuery    bool
+	rows         [][]driver.Value
+	queries      []queryRecord
+	execs        []queryRecord
+	countResult  int64
+	movieByID    [][]driver.Value
+	searchRows   [][]driver.Value
+	movieExists  bool
+	actorExists  bool
+	execErr      error
+	rowsAffected int64
 }
 
 type movieStubConnector struct {
@@ -60,6 +69,22 @@ func (c *movieStubConn) QueryContext(ctx context.Context, query string, args []d
 	}
 	if c.state.failQuery {
 		return nil, errors.New("simulated query error")
+	}
+
+	if strings.HasPrefix(query, "SELECT 1 FROM movies") {
+		var rows [][]driver.Value
+		if c.state.movieExists {
+			rows = [][]driver.Value{{int64(1)}}
+		}
+		return &stubRows{cols: []string{"exists"}, rows: rows}, nil
+	}
+
+	if strings.HasPrefix(query, "SELECT 1 FROM actors") {
+		var rows [][]driver.Value
+		if c.state.actorExists {
+			rows = [][]driver.Value{{int64(1)}}
+		}
+		return &stubRows{cols: []string{"exists"}, rows: rows}, nil
 	}
 
 	if strings.HasPrefix(query, "SELECT COUNT(*)") {
@@ -100,6 +125,18 @@ func (c *movieStubConn) QueryContext(ctx context.Context, query string, args []d
 		},
 		rows: c.state.rows,
 	}, nil
+}
+
+func (c *movieStubConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	argValues := make([]any, 0, len(args))
+	for _, a := range args {
+		argValues = append(argValues, a.Value)
+	}
+	c.state.execs = append(c.state.execs, queryRecord{query: query, args: argValues})
+	if c.state.execErr != nil {
+		return nil, c.state.execErr
+	}
+	return driver.RowsAffected(c.state.rowsAffected), nil
 }
 
 func openMovieStubRepo(t *testing.T, state *movieStubState) *MoviesRepo {
@@ -287,6 +324,150 @@ func TestMoviesRepoSearchMovies(t *testing.T) {
 		}
 		if total != 0 || len(movies) != 0 || len(state.queries) != 1 {
 			t.Fatalf("expected empty result with 1 query, got total=%d len=%d queries=%d", total, len(movies), len(state.queries))
+		}
+	})
+}
+
+func TestMoviesRepoMovieActors(t *testing.T) {
+	t.Run("AddActorToMovie succeeds when movie and actor exist", func(t *testing.T) {
+		state := &movieStubState{movieExists: true, actorExists: true, rowsAffected: 1}
+		repo := openMovieStubRepo(t, state)
+		charName := "Dom Cobb"
+
+		err := repo.AddActorToMovie(context.Background(), models.MovieActor{
+			MovieID:       5,
+			ActorID:       7,
+			Role:          "star",
+			CharacterName: &charName,
+		})
+		if err != nil {
+			t.Fatalf("AddActorToMovie failed: %v", err)
+		}
+		if len(state.queries) != 2 || len(state.execs) != 1 {
+			t.Fatalf("expected 2 existence queries and 1 insert exec, got queries=%d execs=%d", len(state.queries), len(state.execs))
+		}
+		if !strings.Contains(state.execs[0].query, "INSERT INTO movie_actors (movie_id, actor_id, role, character_name)") {
+			t.Fatalf("unexpected insert query: %s", state.execs[0].query)
+		}
+		if state.execs[0].args[0] != int64(5) || state.execs[0].args[1] != int64(7) || state.execs[0].args[2] != "star" || state.execs[0].args[3] != "Dom Cobb" {
+			t.Fatalf("unexpected insert args: %+v", state.execs[0].args)
+		}
+	})
+
+	t.Run("AddActorToMovie stores NULL when character_name is nil", func(t *testing.T) {
+		state := &movieStubState{movieExists: true, actorExists: true, rowsAffected: 1}
+		repo := openMovieStubRepo(t, state)
+
+		err := repo.AddActorToMovie(context.Background(), models.MovieActor{
+			MovieID:       5,
+			ActorID:       8,
+			Role:          "guest",
+			CharacterName: nil,
+		})
+		if err != nil {
+			t.Fatalf("AddActorToMovie failed: %v", err)
+		}
+		if state.execs[0].args[3] != nil {
+			t.Fatalf("expected nil character_name arg, got %v", state.execs[0].args[3])
+		}
+	})
+
+	t.Run("AddActorToMovie returns ErrMovieNotFound when movie does not exist", func(t *testing.T) {
+		state := &movieStubState{movieExists: false, actorExists: true}
+		repo := openMovieStubRepo(t, state)
+
+		err := repo.AddActorToMovie(context.Background(), models.MovieActor{MovieID: 99, ActorID: 7, Role: "star"})
+		if !errors.Is(err, apperrors.ErrMovieNotFound) {
+			t.Fatalf("err = %v, want %v", err, apperrors.ErrMovieNotFound)
+		}
+		if len(state.execs) != 0 {
+			t.Fatalf("expected no insert when movie is missing")
+		}
+	})
+
+	t.Run("AddActorToMovie returns ErrActorNotFound when actor does not exist", func(t *testing.T) {
+		state := &movieStubState{movieExists: true, actorExists: false}
+		repo := openMovieStubRepo(t, state)
+
+		err := repo.AddActorToMovie(context.Background(), models.MovieActor{MovieID: 5, ActorID: 99, Role: "star"})
+		if !errors.Is(err, apperrors.ErrActorNotFound) {
+			t.Fatalf("err = %v, want %v", err, apperrors.ErrActorNotFound)
+		}
+		if len(state.execs) != 0 {
+			t.Fatalf("expected no insert when actor is missing")
+		}
+	})
+
+	t.Run("AddActorToMovie maps duplicate primary key error 23505 to ErrActorAlreadyInMovie", func(t *testing.T) {
+		state := &movieStubState{
+			movieExists: true,
+			actorExists: true,
+			execErr:     &pgconn.PgError{Code: "23505"},
+		}
+		repo := openMovieStubRepo(t, state)
+
+		err := repo.AddActorToMovie(context.Background(), models.MovieActor{MovieID: 5, ActorID: 7, Role: "star"})
+		if !errors.Is(err, apperrors.ErrActorAlreadyInMovie) {
+			t.Fatalf("err = %v, want %v", err, apperrors.ErrActorAlreadyInMovie)
+		}
+	})
+
+	t.Run("UpdateMovieActor updates existing relation and handles missing relation", func(t *testing.T) {
+		state := &movieStubState{rowsAffected: 1}
+		repo := openMovieStubRepo(t, state)
+		role := "guest"
+		charName := "Updated Character"
+
+		if err := repo.UpdateMovieActor(context.Background(), 5, 7, models.UpdateMovieActorData{
+			Role:          &role,
+			CharacterName: &charName,
+		}); err != nil {
+			t.Fatalf("UpdateMovieActor failed: %v", err)
+		}
+		if !strings.Contains(state.execs[0].query, "UPDATE movie_actors SET role = $1, character_name = $2 WHERE movie_id = $3 AND actor_id = $4;") {
+			t.Fatalf("unexpected update query: %s", state.execs[0].query)
+		}
+		if state.execs[0].args[0] != "guest" || state.execs[0].args[1] != "Updated Character" || state.execs[0].args[2] != int64(5) || state.execs[0].args[3] != int64(7) {
+			t.Fatalf("unexpected update args: %+v", state.execs[0].args)
+		}
+
+		// Empty character_name clears to SQL NULL
+		emptyChar := ""
+		if err := repo.UpdateMovieActor(context.Background(), 5, 7, models.UpdateMovieActorData{
+			CharacterName: &emptyChar,
+		}); err != nil {
+			t.Fatalf("UpdateMovieActor clear failed: %v", err)
+		}
+		if state.execs[1].args[0] != nil {
+			t.Fatalf("expected nil for cleared character_name, got %v", state.execs[1].args[0])
+		}
+
+		// Missing relationship returns ErrMovieActorNotFound
+		state.rowsAffected = 0
+		err := repo.UpdateMovieActor(context.Background(), 5, 99, models.UpdateMovieActorData{Role: &role})
+		if !errors.Is(err, apperrors.ErrMovieActorNotFound) {
+			t.Fatalf("err = %v, want %v", err, apperrors.ErrMovieActorNotFound)
+		}
+	})
+
+	t.Run("RemoveActorFromMovie deletes relation only and returns ErrMovieActorNotFound when absent", func(t *testing.T) {
+		state := &movieStubState{rowsAffected: 1}
+		repo := openMovieStubRepo(t, state)
+
+		if err := repo.RemoveActorFromMovie(context.Background(), 5, 7); err != nil {
+			t.Fatalf("RemoveActorFromMovie failed: %v", err)
+		}
+		if !strings.Contains(state.execs[0].query, "DELETE FROM movie_actors WHERE movie_id = $1 AND actor_id = $2;") {
+			t.Fatalf("unexpected delete query: %s", state.execs[0].query)
+		}
+		if state.execs[0].args[0] != int64(5) || state.execs[0].args[1] != int64(7) {
+			t.Fatalf("unexpected delete args: %+v", state.execs[0].args)
+		}
+
+		state.rowsAffected = 0
+		err := repo.RemoveActorFromMovie(context.Background(), 5, 99)
+		if !errors.Is(err, apperrors.ErrMovieActorNotFound) {
+			t.Fatalf("err = %v, want %v", err, apperrors.ErrMovieActorNotFound)
 		}
 	})
 }

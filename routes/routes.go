@@ -30,6 +30,9 @@ type MovieRouteHandler interface {
 	AddMovie(c *gin.Context)
 	UpdateMovie(c *gin.Context)
 	DeleteMovie(c *gin.Context)
+	AddActorToMovie(c *gin.Context)
+	UpdateMovieActor(c *gin.Context)
+	RemoveActorFromMovie(c *gin.Context)
 }
 
 type ActorRouteHandler interface {
@@ -137,6 +140,9 @@ func registerAdminRoutes(router gin.IRoutes, movieHandler MovieRouteHandler, act
 	router.POST("/movies", movieHandler.AddMovie)
 	router.PATCH("/movies/:id", movieHandler.UpdateMovie)
 	router.DELETE("/movies/:id", movieHandler.DeleteMovie)
+	router.POST("/movies/:id/actors", movieHandler.AddActorToMovie)
+	router.PATCH("/movies/:id/actors/:actor_id", movieHandler.UpdateMovieActor)
+	router.DELETE("/movies/:id/actors/:actor_id", movieHandler.RemoveActorFromMovie)
 
 	router.POST("/actors", actorHandler.AddActor)
 	router.PATCH("/actors/:id", actorHandler.UpdateActor)
