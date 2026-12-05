@@ -8,7 +8,7 @@ function PlaceholderIcon({ variant }) {
   if (variant === 'actor') {
     return (
       <svg
-        className="h-5 w-5 text-[#687182]"
+        className="h-5 w-5 text-ink-muted"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -23,7 +23,7 @@ function PlaceholderIcon({ variant }) {
 
   return (
     <svg
-      className="h-7 w-7 text-[#4B5364]"
+      className="h-7 w-7 text-ink-muted/70"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

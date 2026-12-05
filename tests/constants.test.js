@@ -4,11 +4,13 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   ACCESS_TOKEN_HEADER,
+  ACTOR_ENDPOINTS,
   API_BASE_URL,
   AUTH_ENDPOINTS,
   MOVIE_CATEGORIES,
   MOVIE_ENDPOINTS,
   REVIEW_ENDPOINTS,
+  ROUTES,
   USER_ENDPOINTS,
   WATCHLIST_ENDPOINTS,
   WATCHLIST_STATUS,
@@ -37,6 +39,11 @@ test('feature endpoint constants, watchlist statuses, and movie categories match
     MOVIE_ENDPOINTS.byProducer('A24 Films'),
     '/movies/producer/A24%20Films'
   );
+  assert.equal(MOVIE_ENDPOINTS.movieActors(10), '/movies/10/actors');
+  assert.equal(
+    MOVIE_ENDPOINTS.movieActorById(10, 7),
+    '/movies/10/actors/7'
+  );
 
   assert.equal(WATCHLIST_ENDPOINTS.ME, '/users/me/watchlist');
   assert.equal(WATCHLIST_ENDPOINTS.byMovieId(10), '/movies/10/watchlist');
@@ -51,6 +58,13 @@ test('feature endpoint constants, watchlist statuses, and movie categories match
 
   assert.equal(USER_ENDPOINTS.ME, '/users/me');
   assert.equal(USER_ENDPOINTS.byId(3), '/users/3');
+
+  assert.equal(ACTOR_ENDPOINTS.BASE, '/actors');
+  assert.equal(ACTOR_ENDPOINTS.byId(15), '/actors/15');
+  assert.equal(ROUTES.ACTORS, '/actors');
+  assert.equal(ROUTES.ACTOR_DETAILS, '/actors/:id');
+  assert.equal(ROUTES.actorDetails(15), '/actors/15');
+  assert.equal(ROUTES.movieDetails(5), '/movies/5');
 
   assert.equal(MOVIE_CATEGORIES.length, 18);
   assert.ok(MOVIE_CATEGORIES.includes('Family'));

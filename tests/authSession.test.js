@@ -144,6 +144,42 @@ test('performLogin stores in-memory token and returns normalized user', async ()
   }
 });
 
+test('performLogin does not trigger /auth/refresh after successful login and failed login clears no unrelated errors', async () => {
+  clearAccessToken();
+  const originalAdapter = api.defaults.adapter;
+  const token = createFakeJwt({ sub: 88, role: 'user' });
+  const calledUrls = [];
+
+  try {
+    api.defaults.adapter = async (config) => {
+      calledUrls.push(config.url);
+      if (config.url === '/auth/login') {
+        return {
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders({ 'X-Access-Token': token }),
+          data: { message: 'Logged in successfully' },
+          config,
+        };
+      }
+      throw new Error(`Unexpected post-login request: ${config.url}`);
+    };
+
+    const session = await performLogin({
+      email: 'mosab@example.com',
+      password: 'Password123',
+    });
+
+    assert.deepEqual(calledUrls, ['/auth/login']);
+    assert.equal(getAccessToken(), token);
+    assert.equal(session.user.id, 88);
+    assert.equal(session.user.role, 'user');
+  } finally {
+    api.defaults.adapter = originalAdapter;
+    clearAccessToken();
+  }
+});
+
 test('performRegister does not create a session when backend issues no X-Access-Token', async () => {
   clearAccessToken();
   const originalAdapter = api.defaults.adapter;

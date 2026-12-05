@@ -8,11 +8,11 @@ export function ErrorMessage({
   return (
     <div
       role="alert"
-      className="flex flex-col gap-3 rounded-xl border border-[#E05D5D]/35 bg-[#E05D5D]/10 p-5 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 rounded-xl border border-danger/35 bg-danger/10 p-5 sm:flex-row sm:items-center sm:justify-between"
     >
       <div>
-        <h3 className="text-sm font-semibold text-[#F6B4B4]">{title}</h3>
-        {message && <p className="mt-1 text-sm text-[#E5B8B8]">{message}</p>}
+        <h3 className="text-sm font-semibold text-danger-ink">{title}</h3>
+        {message && <p className="mt-1 text-sm text-danger-ink/90">{message}</p>}
       </div>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>

@@ -1,3 +1,25 @@
+import { MOVIE_CATEGORIES } from '../../../shared/utils/constants.js';
+
+export function toCategorySlug(category) {
+  if (typeof category !== 'string') return '';
+  return category.trim().toLowerCase();
+}
+
+export function resolveMovieCategory(param) {
+  if (typeof param !== 'string') return null;
+  let decoded = param;
+  try {
+    decoded = decodeURIComponent(param);
+  } catch {
+    return null;
+  }
+  const normalized = decoded.trim().toLowerCase();
+  if (!normalized) return null;
+  return (
+    MOVIE_CATEGORIES.find((item) => item.toLowerCase() === normalized) ?? null
+  );
+}
+
 export function buildMoviesFilterKey(search = '', category = '') {
   const normalizedSearch = typeof search === 'string' ? search.trim() : '';
   const normalizedCategory =

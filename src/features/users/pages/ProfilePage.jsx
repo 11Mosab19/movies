@@ -19,18 +19,18 @@ export function ProfilePage() {
 
   return (
     <section className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center gap-5 border-b border-[#262B36] pb-6">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#262B36] bg-[#171A21] text-lg font-bold text-[#E5A93B]">
+      <div className="flex flex-wrap items-center gap-5 border-b border-border-subtle pb-6">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border-subtle bg-primary text-lg font-bold text-on-primary">
           {getInitials(displayName)}
         </div>
 
         <div>
-          <h1 className="text-2xl font-bold text-[#F3F1EC]">{displayName}</h1>
+          <h1 className="text-2xl font-bold text-ink-primary">{displayName}</h1>
           {profile?.email && (
-            <p className="text-sm text-[#9AA3B2]">{profile.email}</p>
+            <p className="text-sm text-ink-muted">{profile.email}</p>
           )}
           {totalReviews !== null && (
-            <p className="mt-1 text-xs text-[#9AA3B2]">
+            <p className="mt-1 text-xs text-ink-muted">
               {totalReviews} {totalReviews === 1 ? 'review' : 'reviews'} posted
             </p>
           )}

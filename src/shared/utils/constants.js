@@ -23,6 +23,9 @@ export const MOVIE_ENDPOINTS = {
   byCategory: (category) => `/movies/category/${encodeURIComponent(category)}`,
   byProducer: (producerName) =>
     `/movies/producer/${encodeURIComponent(producerName)}`,
+  movieActors: (movieId) => `/movies/${encodeURIComponent(movieId)}/actors`,
+  movieActorById: (movieId, actorId) =>
+    `/movies/${encodeURIComponent(movieId)}/actors/${encodeURIComponent(actorId)}`,
 };
 
 export const WATCHLIST_ENDPOINTS = {
@@ -41,14 +44,30 @@ export const USER_ENDPOINTS = {
   byId: (userId) => `/users/${encodeURIComponent(userId)}`,
 };
 
+export const ACTOR_ENDPOINTS = {
+  BASE: '/actors',
+  byId: (id) => `/actors/${encodeURIComponent(id)}`,
+};
+
 export const ROUTES = {
   HOME: '/',
   MOVIES: '/movies',
+  MOVIES_POPULAR: '/movies/popular',
+  MOVIES_TOP_RATED: '/movies/top-rated',
+  MOVIES_UPCOMING: '/movies/upcoming',
+  MOVIES_CATEGORY: '/movies/category/:category',
   MOVIE_DETAILS: '/movies/:id',
+  ACTORS: '/actors',
+  ACTOR_DETAILS: '/actors/:id',
+  MY_REVIEWS: '/my-reviews',
   WATCHLIST: '/watchlist',
   PROFILE: '/profile',
   LOGIN: '/login',
   REGISTER: '/register',
+  movieDetails: (id) => `/movies/${encodeURIComponent(id)}`,
+  actorDetails: (id) => `/actors/${encodeURIComponent(id)}`,
+  movieCategory: (category) =>
+    `/movies/category/${encodeURIComponent(String(category || '').trim().toLowerCase())}`,
 };
 
 export const AUTH_EVENTS = {

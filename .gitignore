@@ -7,18 +7,46 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & build outputs
 node_modules
 dist
 dist-ssr
+.vite
+coverage
+.nyc_output
+.eslintcache
+*.tsbuildinfo
+tmp/
+
+# Environment & sensitive files
 *.local
 .env
-.env.*.local
+.env.*
+*.env
+!example.env
+!.env.example
+!.env.sample
+!.env.template
+
+# Certificates, keys, & credentials
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.secret
+secrets.json
+secrets.yaml
+secrets.yml
+credentials.json
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj

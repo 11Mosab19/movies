@@ -1,7 +1,7 @@
 export function EmptyState({ title, description, action = null }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-[#262B36] bg-[#171A21] px-6 py-14 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#262B36] bg-[#1E222B] text-[#E5A93B]">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-border-subtle bg-surface px-6 py-14 text-center">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-border-subtle bg-surface-elevated text-ink-muted">
         <svg
           className="h-5 w-5"
           viewBox="0 0 24 24"
@@ -14,9 +14,9 @@ export function EmptyState({ title, description, action = null }) {
           <path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4" />
         </svg>
       </div>
-      <h2 className="text-lg font-semibold text-[#F3F1EC]">{title}</h2>
+      <h2 className="text-lg font-semibold text-ink-primary">{title}</h2>
       {description && (
-        <p className="mt-1.5 max-w-md text-sm text-[#9AA3B2]">{description}</p>
+        <p className="mt-1.5 max-w-md text-sm text-ink-muted">{description}</p>
       )}
       {action && <div className="mt-5">{action}</div>}
     </div>

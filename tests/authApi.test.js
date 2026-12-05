@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AxiosHeaders } from 'axios';
-import { authApi } from '../src/features/auth/api/authApi.js';
+import { authApi, normalizeUser } from '../src/features/auth/api/authApi.js';
 import api from '../src/services/axios.js';
 import {
   clearAccessToken,
@@ -208,4 +208,14 @@ test('authApi.logout always sends POST /auth/logout even with no access token an
     api.defaults.adapter = originalAdapter;
     clearAccessToken();
   }
+});
+
+test('normalizeUser resolves id from user_id, id, or sub JWT claims', () => {
+  const withSub = normalizeUser({}, createFakeJwt({ sub: 77, role: 'user' }));
+  assert.equal(withSub.id, 77);
+  assert.equal(withSub.role, 'user');
+
+  const withId = normalizeUser({}, createFakeJwt({ id: 55, role: 'admin' }));
+  assert.equal(withId.id, 55);
+  assert.equal(withId.role, 'admin');
 });

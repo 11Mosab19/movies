@@ -5,8 +5,8 @@ import { RegisterForm } from '../components/RegisterForm.jsx';
 export function RegisterPage() {
   return (
     <div>
-      <h1 className="text-2xl font-bold text-[#F3F1EC]">Create account</h1>
-      <p className="mt-1.5 text-sm text-[#9AA3B2]">
+      <h1 className="text-2xl font-bold text-ink-primary">Create account</h1>
+      <p className="mt-1.5 text-sm text-ink-muted">
         Start tracking films you want to see.
       </p>
 
@@ -14,11 +14,11 @@ export function RegisterPage() {
         <RegisterForm />
       </div>
 
-      <p className="mt-6 text-center text-sm text-[#9AA3B2]">
+      <p className="mt-6 text-center text-sm text-ink-muted">
         Already have an account?{' '}
         <Link
           to={ROUTES.LOGIN}
-          className="font-medium text-[#E5A93B] hover:text-[#EFB84F]"
+          className="font-medium text-ink-primary underline decoration-primary underline-offset-4 hover:text-primary"
         >
           Sign in
         </Link>

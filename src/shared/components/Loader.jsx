@@ -6,10 +6,10 @@ export function Loader({ label = 'Loading…', fullScreen = false }) {
   return (
     <div className={wrapperClass} role="status" aria-live="polite">
       <div
-        className="h-8 w-8 animate-spin rounded-full border-2 border-[#262B36] border-t-[#E5A93B]"
+        className="h-8 w-8 animate-spin rounded-full border-2 border-border-subtle border-t-primary"
         aria-hidden="true"
       />
-      <p className="text-sm text-[#9AA3B2]">{label}</p>
+      <p className="text-sm text-ink-muted">{label}</p>
     </div>
   );
 }

@@ -16,11 +16,11 @@ export function WatchlistGrid({ items, onUpdateStatus, onRemove }) {
         return (
           <article
             key={movieId}
-            className="flex gap-4 rounded-xl border border-[#262B36] bg-[#171A21] p-4"
+            className="flex gap-4 rounded-xl border border-border-subtle bg-surface p-4"
           >
             <Link
               to={`/movies/${movieId}`}
-              className="h-32 w-22 shrink-0 overflow-hidden rounded-lg border border-[#262B36]"
+              className="h-32 w-22 shrink-0 overflow-hidden rounded-lg border border-border-subtle"
             >
               <MediaImage
                 src={entry.poster_url}
@@ -36,17 +36,17 @@ export function WatchlistGrid({ items, onUpdateStatus, onRemove }) {
                 <div className="flex items-start justify-between gap-2">
                   <Link
                     to={`/movies/${movieId}`}
-                    className="truncate text-base font-semibold text-[#F3F1EC] hover:text-[#E5A93B]"
+                    className="truncate text-base font-semibold text-ink-primary underline-offset-4 hover:underline"
                   >
                     {entry.title || 'Untitled film'}
                   </Link>
-                  <span className="shrink-0 rounded border border-[#262B36] bg-[#11141A] px-2 py-0.5 text-[11px] capitalize text-[#9AA3B2]">
+                  <span className="shrink-0 rounded border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] capitalize text-ink-muted">
                     {status}
                   </span>
                 </div>
 
                 {addedLabel && (
-                  <p className="mt-1 text-xs text-[#9AA3B2]">
+                  <p className="mt-1 text-xs text-ink-muted">
                     Added {addedLabel}
                   </p>
                 )}

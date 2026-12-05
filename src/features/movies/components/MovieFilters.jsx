@@ -16,14 +16,14 @@ export function MovieFilters({
   const hasActiveFilters = Boolean(search || category);
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-[#262B36] bg-[#171A21] p-4">
+    <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <label htmlFor="movie-search" className="sr-only">
             Search movies
           </label>
           <svg
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#687182]"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -39,7 +39,7 @@ export function MovieFilters({
             placeholder="Search movies by title…"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
-            className="h-10 w-full rounded-lg border border-[#262B36] bg-[#11141A] pl-9 pr-3.5 text-sm text-[#F3F1EC] placeholder:text-[#687182] focus:border-[#E5A93B] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-border-subtle bg-surface-input pl-9 pr-3.5 text-sm text-ink-primary placeholder:text-ink-muted/70 focus:border-primary focus:outline-none"
           />
         </div>
 
@@ -61,8 +61,8 @@ export function MovieFilters({
           onClick={() => onCategoryChange('')}
           className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
             !category
-              ? 'bg-[#E5A93B] text-[#0F1115]'
-              : 'border border-[#262B36] bg-[#11141A] text-[#9AA3B2] hover:text-[#F3F1EC]'
+              ? 'bg-primary text-on-primary'
+              : 'border border-border-subtle bg-surface-input text-ink-muted hover:bg-surface-elevated hover:text-ink-primary'
           }`}
         >
           All
@@ -78,8 +78,8 @@ export function MovieFilters({
               onClick={() => onCategoryChange(isSelected ? '' : item)}
               className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 isSelected
-                  ? 'bg-[#E5A93B] text-[#0F1115]'
-                  : 'border border-[#262B36] bg-[#11141A] text-[#9AA3B2] hover:text-[#F3F1EC]'
+                  ? 'bg-primary text-on-primary'
+                  : 'border border-border-subtle bg-surface-input text-ink-muted hover:bg-surface-elevated hover:text-ink-primary'
               }`}
             >
               {item}

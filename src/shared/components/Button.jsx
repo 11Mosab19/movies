@@ -1,18 +1,19 @@
 const VARIANT_CLASSES = {
   primary:
-    'bg-[#E5A93B] text-[#0F1115] font-semibold hover:bg-[#EFB84F] disabled:bg-[#E5A93B]/50',
+    'bg-primary text-on-primary font-semibold hover:bg-primary-hover disabled:bg-primary/50',
   secondary:
-    'bg-[#1E222B] text-[#F3F1EC] border border-[#262B36] hover:border-[#3A4152] hover:bg-[#252A35]',
+    'bg-surface-elevated text-ink-primary border border-border-subtle hover:border-primary-hover hover:bg-primary-hover hover:text-on-primary',
   ghost:
-    'bg-transparent text-[#9AA3B2] hover:text-[#F3F1EC] hover:bg-[#1E222B]',
+    'bg-transparent text-ink-muted hover:text-ink-primary hover:bg-surface-elevated',
   danger:
-    'bg-[#E05D5D]/15 text-[#F28B8B] border border-[#E05D5D]/35 hover:bg-[#E05D5D]/25',
+    'bg-danger/15 text-danger-ink border border-danger/35 hover:bg-danger/25',
 };
 
 const SIZE_CLASSES = {
   sm: 'h-8 px-3 text-xs rounded-md',
   md: 'h-10 px-4 text-sm rounded-lg',
   lg: 'h-11 px-5 text-sm rounded-lg',
+  icon: 'h-8 w-8 rounded-md text-xs',
 };
 
 export function Button({

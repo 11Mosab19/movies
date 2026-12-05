@@ -1,24 +1,62 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --color-canvas: #0f1115;
-  --color-surface: #171a21;
-  --color-surface-elevated: #1e222b;
-  --color-border-subtle: #262b36;
-  --color-ink-primary: #f3f1ec;
-  --color-ink-muted: #9aa3b2;
-  --color-accent: #e5a93b;
-  --color-accent-hover: #efb84f;
-  --color-danger: #e05d5d;
-  --color-success: #4caf7d;
+  --color-canvas: #f7f7f9;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #eceef2;
+  --color-surface-input: #f7f7f9;
+  --color-border-subtle: #e4e4e7;
+  --color-ink-primary: #18181b;
+  --color-ink-muted: #71717a;
+  --color-primary: #555963;
+  --color-primary-hover: #41444d;
+  --color-secondary: #41444d;
+  --color-on-primary: #ffffff;
+  --color-focus-ring: #555963;
+
+  --color-rating: #e5a93b;
+  --color-danger: #dc2626;
+  --color-danger-ink: #b91c1c;
+  --color-success: #16a34a;
+  --color-success-ink: #15803d;
+  --color-warning: #d97706;
+  --color-warning-ink: #92400e;
 
   --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
 }
 
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --color-canvas: #17191e;
+  --color-surface: #22252c;
+  --color-surface-elevated: #2b2f38;
+  --color-surface-input: #1b1e24;
+  --color-border-subtle: #343740;
+  --color-ink-primary: #f4f4f5;
+  --color-ink-muted: #a1a1aa;
+  --color-primary: #555963;
+  --color-primary-hover: #41444d;
+  --color-secondary: #41444d;
+  --color-on-primary: #f4f4f5;
+  --color-focus-ring: #8b919e;
+
+  --color-danger: #e05d5d;
+  --color-danger-ink: #f6b4b4;
+  --color-success: #4caf7d;
+  --color-success-ink: #9ae0ba;
+  --color-warning: #d99b26;
+  --color-warning-ink: #f3c46b;
+}
+
 @layer base {
   html {
-    color-scheme: dark;
     scroll-behavior: smooth;
   }
 
@@ -28,6 +66,7 @@
     background-color: var(--color-canvas);
     color: var(--color-ink-primary);
     font-family: var(--font-sans);
+    transition: background-color 150ms ease, color 150ms ease;
   }
 
   h1,
@@ -38,7 +77,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;
   }
 }

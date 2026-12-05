@@ -298,3 +298,49 @@ test('cancelled requests do not trigger refresh or clear access token', async ()
     clearAccessToken();
   }
 });
+
+test('stale refresh failure during newer login does not clear the new login access token or dispatch unauthorized', async () => {
+  clearAccessToken();
+  setAccessToken('old-stale-token');
+
+  const originalAdapter = api.defaults.adapter;
+  const mockEnv = setupMockWindowEvents();
+
+  try {
+    api.defaults.adapter = async (config) => {
+      if (config.url === '/auth/refresh') {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        throw createHttpError(401, 'stale refresh failed', config);
+      }
+      if (config.url === '/auth/login') {
+        return {
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders({ 'X-Access-Token': 'brand-new-login-token' }),
+          data: { id: 1, full_name: 'Mosab', email: 'mosab@example.com' },
+          config,
+        };
+      }
+      throw createHttpError(401, 'not allowed', config);
+    };
+
+    const oldProtectedRequest = api.get('/users/me').catch((err) => err);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const loginRes = await api.post('/auth/login', {
+      email: 'mosab@example.com',
+      password: 'Password123',
+    });
+
+    assert.equal(loginRes.status, 200);
+    assert.equal(getAccessToken(), 'brand-new-login-token');
+
+    await oldProtectedRequest;
+
+    assert.equal(getAccessToken(), 'brand-new-login-token');
+    assert.equal(mockEnv.dispatchedEvents.length, 0);
+  } finally {
+    api.defaults.adapter = originalAdapter;
+    mockEnv.restore();
+    clearAccessToken();
+  }
+});

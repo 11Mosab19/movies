@@ -31,7 +31,13 @@ export function normalizeUser(rawUser, accessToken = getAccessToken()) {
   const source = rawUser?.user ?? rawUser?.profile ?? rawUser ?? {};
   const claims = decodeAccessTokenClaims(accessToken);
 
-  const id = source.id ?? source.user_id ?? claims?.user_id ?? null;
+  const id =
+    source.id ??
+    source.user_id ??
+    claims?.user_id ??
+    claims?.id ??
+    claims?.sub ??
+    null;
   const role = source.role ?? claims?.role ?? null;
   const fullName = source.full_name ?? source.name ?? '';
   const email = source.email ?? '';

@@ -1,3 +1,43 @@
+const DATE_INPUT_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const CALENDAR_MIDNIGHT_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T\s]00:00:00(?:\.0+)?(?:Z|[+-]00:00)?)?$/;
+
+export function getTodayLocalDateString(now = new Date()) {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function isValidCalendarDateString(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!DATE_INPUT_PATTERN.test(trimmed)) return false;
+
+  const [year, month, day] = trimmed.split('-').map(Number);
+  const parsed = new Date(year, month - 1, day);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.getFullYear() === year &&
+    parsed.getMonth() === month - 1 &&
+    parsed.getDate() === day
+  );
+}
+
+export function toDateInputValue(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (DATE_INPUT_PATTERN.test(trimmed)) return trimmed;
+
+  const calendarPrefix = trimmed.match(/^(\d{4}-\d{2}-\d{2})(?:$|[T\s])/);
+  if (calendarPrefix) return calendarPrefix[1];
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return getTodayLocalDateString(parsed);
+}
+
 export function formatRuntime(minutes) {
   const numeric = Number(minutes);
   if (!Number.isFinite(numeric) || numeric <= 0) return null;
@@ -12,6 +52,23 @@ export function formatRuntime(minutes) {
 
 export function formatDate(value) {
   if (!value) return '';
+  if (typeof value === 'string') {
+    const calendarMatch = value.trim().match(CALENDAR_MIDNIGHT_PATTERN);
+    if (calendarMatch) {
+      const localDate = new Date(
+        Number(calendarMatch[1]),
+        Number(calendarMatch[2]) - 1,
+        Number(calendarMatch[3])
+      );
+      if (Number.isNaN(localDate.getTime())) return '';
+      return new Intl.DateTimeFormat('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }).format(localDate);
+    }
+  }
+
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
 
@@ -62,6 +119,23 @@ export function getSafeInternalRedirect(target, fallback = '/') {
     return trimmed;
   }
   return fallback;
+}
+
+export function resolvePostLoginRedirect(target, fallback = '/') {
+  const candidate = getSafeInternalRedirect(target, fallback);
+  const pathname = candidate.split(/[?#]/)[0];
+  if (pathname === '/login' || pathname === '/register') {
+    return fallback;
+  }
+  return candidate;
+}
+
+export function getFirstName(fullName) {
+  if (typeof fullName !== 'string') return '';
+  const trimmed = fullName.trim();
+  if (!trimmed) return '';
+  const [firstName = ''] = trimmed.split(/\s+/);
+  return firstName;
 }
 
 export function getInitials(name) {

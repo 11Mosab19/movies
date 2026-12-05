@@ -5,10 +5,10 @@ export function RatingBadge({ rating, allowZero = false, className = '' }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md border border-[#262B36] bg-[#0F1115]/90 px-2 py-0.5 text-xs font-semibold text-[#F3F1EC] ${className}`}
+      className={`inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface/95 px-2 py-0.5 text-xs font-semibold text-ink-primary ${className}`}
     >
       <svg
-        className="h-3.5 w-3.5 text-[#E5A93B]"
+        className="h-3.5 w-3.5 text-rating"
         viewBox="0 0 24 24"
         fill="currentColor"
         aria-hidden="true"

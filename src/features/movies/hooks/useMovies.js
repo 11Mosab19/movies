@@ -19,18 +19,24 @@ export function useMovies({
   category = '',
   page = DEFAULT_MOVIES_PAGE,
   limit = DEFAULT_MOVIES_LIMIT,
+  enabled = true,
 } = {}) {
   const [movies, setMovies] = useState([]);
   const [pagination, setPagination] = useState(INITIAL_PAGINATION);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(Boolean(enabled));
   const [error, setError] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
 
   const refetch = useCallback(() => {
+    if (!enabled) return;
     setRefreshTick((tick) => tick + 1);
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) {
+      return undefined;
+    }
+
     const controller = new AbortController();
 
     async function loadMovies() {
@@ -55,13 +61,13 @@ export function useMovies({
 
     loadMovies();
     return () => controller.abort();
-  }, [search, category, page, limit, refreshTick]);
+  }, [search, category, page, limit, enabled, refreshTick]);
 
   return {
-    movies,
-    pagination,
-    isLoading,
-    error,
+    movies: enabled ? movies : [],
+    pagination: enabled ? pagination : INITIAL_PAGINATION,
+    isLoading: enabled ? isLoading : false,
+    error: enabled ? error : '',
     refetch,
   };
 }

@@ -1,5 +1,9 @@
 import api from '../../../services/axios.js';
 import { REVIEW_ENDPOINTS } from '../../../shared/utils/constants.js';
+import {
+  validateReviewRating,
+  validateReviewText,
+} from '../utils/reviewValidation.js';
 
 export function mapMovieReview(item) {
   if (!item || typeof item !== 'object') return null;
@@ -76,8 +80,17 @@ export const reviewsApi = {
     return data.map(mapUserReview).filter(Boolean);
   },
 
-  async createReview(movieId, payload) {
-    const text = payload.review ?? '';
+  async createReview(movieId, payload = {}) {
+    const text = typeof payload.review === 'string' ? payload.review.trim() : '';
+    const textError = validateReviewText(text);
+    if (textError) {
+      throw new Error(textError);
+    }
+    const ratingError = validateReviewRating(payload.rating);
+    if (ratingError) {
+      throw new Error(ratingError);
+    }
+
     await api.post(REVIEW_ENDPOINTS.byMovieId(movieId), {
       rating: Number(payload.rating),
       review: text,
@@ -87,10 +100,26 @@ export const reviewsApi = {
   async updateReview(reviewId, payload = {}) {
     const body = {};
     if (payload.review !== undefined) {
-      body.review = payload.review;
+      const text =
+        typeof payload.review === 'string' ? payload.review.trim() : '';
+      const textError = validateReviewText(
+        text,
+        'Review text cannot be empty.'
+      );
+      if (textError) {
+        throw new Error(textError);
+      }
+      body.review = text;
     }
     if (payload.rating !== undefined) {
+      const ratingError = validateReviewRating(payload.rating);
+      if (ratingError) {
+        throw new Error(ratingError);
+      }
       body.rating = Number(payload.rating);
+    }
+    if (Object.keys(body).length === 0) {
+      throw new Error('Provide a rating or review update.');
     }
     await api.patch(REVIEW_ENDPOINTS.byReviewId(reviewId), body);
   },

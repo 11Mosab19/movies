@@ -9,7 +9,7 @@ import { useMovieReviews } from '../hooks/useMovieReviews.js';
 import { ReviewCard } from './ReviewCard.jsx';
 import { ReviewForm } from './ReviewForm.jsx';
 
-export function ReviewsSection({ movieId }) {
+export function ReviewsSection({ movieId, onReviewsMutated = null }) {
   const { user, isAuthenticated } = useAuth();
   const {
     reviews,
@@ -19,23 +19,36 @@ export function ReviewsSection({ movieId }) {
     addReview,
     editReview,
     removeReview,
-  } = useMovieReviews(movieId);
+  } = useMovieReviews(movieId, { onMutated: onReviewsMutated });
+
+  const hasOwnReview =
+    isAuthenticated &&
+    !isLoading &&
+    !error &&
+    reviews.some((review) => isReviewOwner(review, user));
 
   return (
-    <section className="mt-12 border-t border-[#262B36] pt-8">
+    <section className="mt-12 border-t border-border-subtle pt-8">
       <div className="mb-6 flex items-baseline justify-between gap-4">
-        <h2 className="text-xl font-bold text-[#F3F1EC]">
+        <h2 className="text-xl font-bold text-ink-primary">
           Reviews ({reviews.length})
         </h2>
       </div>
 
       {isAuthenticated ? (
-        <ReviewForm onSubmit={addReview} />
+        hasOwnReview ? (
+          <div className="rounded-xl border border-border-subtle bg-surface p-4 text-sm text-ink-muted">
+            You have already reviewed this film. Use Edit or Delete on your
+            review below to make changes.
+          </div>
+        ) : (
+          <ReviewForm onSubmit={addReview} />
+        )
       ) : (
-        <div className="rounded-xl border border-[#262B36] bg-[#171A21] p-5 text-sm text-[#9AA3B2]">
+        <div className="rounded-xl border border-border-subtle bg-surface p-5 text-sm text-ink-muted">
           <Link
             to={ROUTES.LOGIN}
-            className="font-medium text-[#E5A93B] hover:text-[#EFB84F]"
+            className="font-medium text-ink-primary underline decoration-primary underline-offset-4 hover:text-primary"
           >
             Sign in
           </Link>{' '}

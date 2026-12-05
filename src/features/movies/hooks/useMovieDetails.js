@@ -41,6 +41,7 @@ export function useMovieDetails(movieId) {
 
   return {
     movie,
+    setMovie,
     isLoading,
     error,
     refetch,

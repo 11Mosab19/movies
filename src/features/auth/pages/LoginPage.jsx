@@ -5,8 +5,8 @@ import { LoginForm } from '../components/LoginForm.jsx';
 export function LoginPage() {
   return (
     <div>
-      <h1 className="text-2xl font-bold text-[#F3F1EC]">Sign in</h1>
-      <p className="mt-1.5 text-sm text-[#9AA3B2]">
+      <h1 className="text-2xl font-bold text-ink-primary">Sign in</h1>
+      <p className="mt-1.5 text-sm text-ink-muted">
         Access your watchlist and reviews.
       </p>
 
@@ -14,11 +14,11 @@ export function LoginPage() {
         <LoginForm />
       </div>
 
-      <p className="mt-6 text-center text-sm text-[#9AA3B2]">
+      <p className="mt-6 text-center text-sm text-ink-muted">
         New here?{' '}
         <Link
           to={ROUTES.REGISTER}
-          className="font-medium text-[#E5A93B] hover:text-[#EFB84F]"
+          className="font-medium text-ink-primary underline decoration-primary underline-offset-4 hover:text-primary"
         >
           Create an account
         </Link>

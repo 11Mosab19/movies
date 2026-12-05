@@ -95,6 +95,8 @@ export async function refreshAccessToken({ notifyOnFailure = false } = {}) {
     return refreshInFlightPromise;
   }
 
+  const tokenAtStart = getAccessToken();
+
   refreshInFlightPromise = (async () => {
     try {
       const requestConfig = { withCredentials: true };
@@ -119,11 +121,14 @@ export async function refreshAccessToken({ notifyOnFailure = false } = {}) {
         message: response?.data?.message ?? '',
       };
     } catch (error) {
-      clearAccessToken();
+      const tokenReplacedByNewSession = getAccessToken() !== tokenAtStart;
+      if (!tokenReplacedByNewSession) {
+        clearAccessToken();
+      }
       if (error && typeof error === 'object') {
         error.userMessage = extractErrorMessage(error);
       }
-      if (notifyOnFailure) {
+      if (notifyOnFailure && !tokenReplacedByNewSession) {
         dispatchUnauthorizedEvent();
       }
       throw error;
@@ -143,6 +148,17 @@ api.interceptors.request.use(
         config.headers = setAuthorizationHeader(config.headers, token);
       }
     }
+
+    if (typeof FormData !== 'undefined' && config?.data instanceof FormData) {
+      if (typeof config.headers?.setContentType === 'function') {
+        config.headers.setContentType(false);
+      } else if (config.headers && typeof config.headers === 'object') {
+        delete config.headers['Content-Type'];
+        delete config.headers['content-type'];
+        config.headers['Content-Type'] = false;
+      }
+    }
+
     return config;
   },
   (error) => Promise.reject(error)
@@ -180,9 +196,20 @@ api.interceptors.response.use(
       originalRequest._retry ||
       matchesEndpoint(originalRequest.url, NO_REFRESH_ENDPOINTS)
     ) {
+      const requestAuth =
+        typeof originalRequest.headers?.get === 'function'
+          ? originalRequest.headers.get('Authorization')
+          : originalRequest.headers?.Authorization;
+      const currentToken = getAccessToken();
+      const tokenReplacedByNewSession =
+        Boolean(currentToken) &&
+        typeof requestAuth === 'string' &&
+        requestAuth !== `Bearer ${currentToken}`;
+
       if (
-        originalRequest._retry ||
-        matchesEndpoint(originalRequest.url, [AUTH_ENDPOINTS.REFRESH])
+        !tokenReplacedByNewSession &&
+        (originalRequest._retry ||
+          matchesEndpoint(originalRequest.url, [AUTH_ENDPOINTS.REFRESH]))
       ) {
         clearAccessToken();
         dispatchUnauthorizedEvent();

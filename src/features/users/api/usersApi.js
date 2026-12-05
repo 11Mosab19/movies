@@ -15,6 +15,13 @@ export function mapUserProfile(payload) {
           review: item.review ?? '',
           movie_url: item.movie_url ?? '',
           movie_name: item.movie_name ?? '',
+          ...(item.movie_id !== undefined ? { movie_id: item.movie_id } : {}),
+          ...(item.created_at !== undefined
+            ? { created_at: item.created_at }
+            : {}),
+          ...(item.updated_at !== undefined
+            ? { updated_at: item.updated_at }
+            : {}),
         }))
       : [],
   };

@@ -10,6 +10,8 @@ export function MovieGrid({
   onRetry,
   hasActiveFilters = false,
   onClearFilters = null,
+  emptyTitle = 'No movies found',
+  emptyDescription = '',
 }) {
   const hasMovies = Array.isArray(movies) && movies.length > 0;
 
@@ -22,12 +24,12 @@ export function MovieGrid({
         {Array.from({ length: 10 }).map((_, index) => (
           <div
             key={index}
-            className="animate-pulse overflow-hidden rounded-xl border border-[#262B36] bg-[#171A21]"
+            className="animate-pulse overflow-hidden rounded-xl border border-border-subtle bg-surface"
           >
-            <div className="aspect-2/3 w-full bg-[#1E222B]" />
+            <div className="aspect-2/3 w-full bg-surface-elevated" />
             <div className="space-y-2 p-3.5">
-              <div className="h-4 w-3/4 rounded bg-[#1E222B]" />
-              <div className="h-3 w-1/2 rounded bg-[#1E222B]" />
+              <div className="h-4 w-3/4 rounded bg-surface-elevated" />
+              <div className="h-3 w-1/2 rounded bg-surface-elevated" />
             </div>
           </div>
         ))}
@@ -48,11 +50,12 @@ export function MovieGrid({
   if (!hasMovies) {
     return (
       <EmptyState
-        title="No movies found"
+        title={emptyTitle}
         description={
-          hasActiveFilters
+          emptyDescription ||
+          (hasActiveFilters
             ? 'No films match your current search or category filter.'
-            : 'No films are available yet.'
+            : 'No films are available yet.')
         }
         action={
           hasActiveFilters && onClearFilters ? (

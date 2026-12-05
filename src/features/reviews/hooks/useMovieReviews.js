@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { extractErrorMessage } from '../../../shared/utils/formatters.js';
 import { reviewsApi } from '../api/reviewsApi.js';
 
-export function useMovieReviews(movieId) {
+export function useMovieReviews(movieId, { onMutated = null } = {}) {
   const [reviews, setReviews] = useState([]);
   const [isLoading, setIsLoading] = useState(Boolean(movieId));
   const [error, setError] = useState('');
@@ -20,6 +20,8 @@ export function useMovieReviews(movieId) {
     const controller = new AbortController();
 
     async function loadReviews() {
+      setIsLoading(true);
+      setError('');
       try {
         const items = await reviewsApi.getMovieReviews(movieId, {
           signal: controller.signal,
@@ -44,8 +46,9 @@ export function useMovieReviews(movieId) {
       await reviewsApi.createReview(movieId, payload);
       const updatedList = await reviewsApi.getMovieReviews(movieId);
       setReviews(updatedList);
+      onMutated?.();
     },
-    [movieId]
+    [movieId, onMutated]
   );
 
   const editReview = useCallback(
@@ -53,8 +56,9 @@ export function useMovieReviews(movieId) {
       await reviewsApi.updateReview(reviewId, payload);
       const updatedList = await reviewsApi.getMovieReviews(movieId);
       setReviews(updatedList);
+      onMutated?.();
     },
-    [movieId]
+    [movieId, onMutated]
   );
 
   const removeReview = useCallback(
@@ -62,8 +66,9 @@ export function useMovieReviews(movieId) {
       await reviewsApi.deleteReview(reviewId);
       const updatedList = await reviewsApi.getMovieReviews(movieId);
       setReviews(updatedList);
+      onMutated?.();
     },
-    [movieId]
+    [movieId, onMutated]
   );
 
   return {

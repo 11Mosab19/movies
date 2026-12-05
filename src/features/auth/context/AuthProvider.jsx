@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AUTH_EVENTS } from '../../../shared/utils/constants.js';
 import { clearAccessToken } from '../../../shared/utils/storage.js';
 import { AuthContext } from './AuthContext.js';
@@ -8,6 +9,14 @@ import {
   performRegister,
   restoreAuthSession,
 } from './authSession.js';
+
+function commitStateSync(updater) {
+  if (typeof document !== 'undefined' && typeof flushSync === 'function') {
+    flushSync(updater);
+    return;
+  }
+  updater();
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -52,19 +61,37 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (credentials) => {
-    sessionEpochRef.current += 1;
+    const requestEpoch = ++sessionEpochRef.current;
     const session = await performLogin(credentials);
-    if (session?.user) {
-      setUser(session.user);
+    const nextUser =
+      session?.user ??
+      (session?.accessToken
+        ? { id: null, role: null, full_name: '', name: '', email: '' }
+        : null);
+
+    if (nextUser && sessionEpochRef.current === requestEpoch) {
+      commitStateSync(() => {
+        setUser(nextUser);
+      });
     }
     return session;
   }, []);
 
   const register = useCallback(async (payload) => {
+    const requestEpoch = sessionEpochRef.current;
     const result = await performRegister(payload);
-    if (result?.hasSession && result?.user) {
-      sessionEpochRef.current += 1;
-      setUser(result.user);
+    if (result?.hasSession) {
+      const nextUser =
+        result?.user ??
+        (result?.accessToken
+          ? { id: null, role: null, full_name: '', name: '', email: '' }
+          : null);
+      if (nextUser && sessionEpochRef.current === requestEpoch) {
+        sessionEpochRef.current += 1;
+        commitStateSync(() => {
+          setUser(nextUser);
+        });
+      }
     }
     return result;
   }, []);

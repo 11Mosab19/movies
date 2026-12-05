@@ -27,15 +27,15 @@ export function WatchlistPage() {
 
   return (
     <section>
-      <div className="flex flex-col justify-between gap-4 border-b border-[#262B36] pb-6 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-3xl font-bold text-[#F3F1EC]">Watchlist</h1>
-          <p className="mt-1.5 text-sm text-[#9AA3B2]">
+          <h1 className="text-3xl font-bold text-ink-primary">Watchlist</h1>
+          <p className="mt-1.5 text-sm text-ink-muted">
             Keep track of films to watch next and mark what you have seen.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-[#262B36] bg-[#171A21] p-1">
+        <div className="flex items-center gap-1 rounded-lg border border-border-subtle bg-surface p-1">
           {STATUS_TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -45,8 +45,8 @@ export function WatchlistPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   isActive
-                    ? 'bg-[#E5A93B] text-[#0F1115]'
-                    : 'text-[#9AA3B2] hover:text-[#F3F1EC]'
+                    ? 'bg-primary text-on-primary'
+                    : 'text-ink-muted hover:bg-surface-elevated hover:text-ink-primary'
                 }`}
               >
                 {tab.label}
@@ -72,7 +72,7 @@ export function WatchlistPage() {
             action={
               <Link
                 to={ROUTES.HOME}
-                className="inline-flex h-10 items-center rounded-lg bg-[#E5A93B] px-4 text-sm font-semibold text-[#0F1115] transition-colors hover:bg-[#EFB84F]"
+                className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover"
               >
                 Explore movies
               </Link>

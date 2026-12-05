@@ -54,9 +54,9 @@ export function ProfileForm({ profile, onSave }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-4 rounded-xl border border-[#262B36] bg-[#171A21] p-6"
+      className="flex flex-col gap-4 rounded-xl border border-border-subtle bg-surface p-6"
     >
-      <h2 className="text-lg font-semibold text-[#F3F1EC]">Profile details</h2>
+      <h2 className="text-lg font-semibold text-ink-primary">Profile details</h2>
 
       {submitError && (
         <ErrorMessage title="Update failed" message={submitError} />
@@ -65,7 +65,7 @@ export function ProfileForm({ profile, onSave }) {
       {successMessage && (
         <p
           role="status"
-          className="rounded-lg border border-[#4CAF7D]/40 bg-[#4CAF7D]/10 px-3.5 py-2 text-sm text-[#89D9AE]"
+          className="rounded-lg border border-success/40 bg-success/10 px-3.5 py-2 text-sm text-success-ink"
         >
           {successMessage}
         </p>

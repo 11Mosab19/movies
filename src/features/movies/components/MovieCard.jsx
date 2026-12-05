@@ -11,7 +11,7 @@ export function MovieCard({ movie }) {
   return (
     <Link
       to={`/movies/${movieId}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-[#262B36] bg-[#171A21] transition-colors hover:border-[#3A4152]"
+      className="group flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface transition-colors hover:border-primary"
     >
       <div className="relative aspect-2/3 w-full overflow-hidden">
         <MediaImage
@@ -29,11 +29,11 @@ export function MovieCard({ movie }) {
 
       <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
         <div>
-          <h3 className="line-clamp-1 text-sm font-semibold text-[#F3F1EC] group-hover:text-[#E5A93B]">
+          <h3 className="line-clamp-1 text-sm font-semibold text-ink-primary underline-offset-4 group-hover:underline">
             {movie.title || 'Untitled film'}
           </h3>
           {typeof movie.reviews_count === 'number' && (
-            <p className="mt-1 text-xs text-[#9AA3B2]">
+            <p className="mt-1 text-xs text-ink-muted">
               {movie.reviews_count}{' '}
               {movie.reviews_count === 1 ? 'review' : 'reviews'}
             </p>
@@ -42,7 +42,7 @@ export function MovieCard({ movie }) {
 
         {movie.category && (
           <div className="flex flex-wrap gap-1.5">
-            <span className="rounded border border-[#262B36] bg-[#11141A] px-2 py-0.5 text-[11px] text-[#9AA3B2]">
+            <span className="rounded border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] text-ink-muted">
               {movie.category}
             </span>
           </div>

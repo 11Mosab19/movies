@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../../shared/components/Button.jsx';
 import { ErrorMessage } from '../../../shared/components/ErrorMessage.jsx';
@@ -6,9 +6,17 @@ import { Input } from '../../../shared/components/Input.jsx';
 import { ROUTES } from '../../../shared/utils/constants.js';
 import {
   extractErrorMessage,
-  getSafeInternalRedirect,
+  resolvePostLoginRedirect,
 } from '../../../shared/utils/formatters.js';
 import { useAuth } from '../hooks/useAuth.js';
+import {
+  applyFieldBlurValidation,
+  applyFieldChangeValidation,
+  updateFieldErrorMap,
+  validateEmailField,
+  validateLoginForm,
+  validateLoginPasswordField,
+} from '../utils/authValidation.js';
 
 export function LoginForm() {
   const { login } = useAuth();
@@ -20,34 +28,53 @@ export function LoginForm() {
   );
   const notice = location.state?.notice || '';
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [touched, setTouched] = useState({});
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
-  const validate = () => {
-    const nextErrors = {};
-    if (!email.trim()) {
-      nextErrors.email = 'Email is required.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      nextErrors.email = 'Enter a valid email address.';
-    }
-    if (!password) {
-      nextErrors.password = 'Password is required.';
-    }
-    setFieldErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+  const handleFieldChange = (field, nextValue, validateField) => {
+    setFieldErrors((prev) =>
+      applyFieldChangeValidation({
+        touched,
+        errors: prev,
+        field,
+        validateField: () => validateField(nextValue),
+      })
+    );
+  };
+
+  const handleFieldBlur = (field, value, validateField) => {
+    setTouched((prevTouched) =>
+      applyFieldBlurValidation({
+        touched: prevTouched,
+        errors: fieldErrors,
+        field,
+        validateField: () => validateField(value),
+      }).touched
+    );
+    setFieldErrors((prevErrors) =>
+      updateFieldErrorMap(prevErrors, field, validateField(value))
+    );
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setSubmitError('');
-    if (!validate()) return;
+    if (submitLockRef.current || isSubmitting) return;
 
+    setSubmitError('');
+    setTouched({ email: true, password: true });
+
+    const { errors, isValid } = validateLoginForm({ email, password });
+    setFieldErrors(errors);
+    if (!isValid) return;
+
+    submitLockRef.current = true;
     setIsSubmitting(true);
     try {
       await login({ email: email.trim(), password });
-      const destination = getSafeInternalRedirect(
+      const destination = resolvePostLoginRedirect(
         location.state?.from,
         ROUTES.HOME
       );
@@ -57,6 +84,7 @@ export function LoginForm() {
         extractErrorMessage(error, 'Sign in failed. Check your credentials.')
       );
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -66,7 +94,7 @@ export function LoginForm() {
       {notice && !submitError && (
         <p
           role="status"
-          className="rounded-lg border border-[#4CAF7D]/40 bg-[#4CAF7D]/10 px-3.5 py-2 text-sm text-[#89D9AE]"
+          className="rounded-lg border border-success/40 bg-success/10 px-3.5 py-2 text-sm text-success-ink"
         >
           {notice}
         </p>
@@ -83,30 +111,38 @@ export function LoginForm() {
         autoComplete="email"
         placeholder="you@example.com"
         value={email}
-        onChange={(event) => setEmail(event.target.value)}
+        onChange={(event) => {
+          const nextValue = event.target.value;
+          setEmail(nextValue);
+          handleFieldChange('email', nextValue, validateEmailField);
+        }}
+        onBlur={(event) =>
+          handleFieldBlur('email', event.target.value, validateEmailField)
+        }
         error={fieldErrors.email}
       />
 
-      <div className="relative">
-        <Input
-          label="Password"
-          type={showPassword ? 'text' : 'password'}
-          name="password"
-          autoComplete="current-password"
-          placeholder="Enter your password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          error={fieldErrors.password}
-          inputClassName="pr-16"
-        />
-        <button
-          type="button"
-          onClick={() => setShowPassword((prev) => !prev)}
-          className="absolute right-3 top-8 text-xs font-medium text-[#9AA3B2] hover:text-[#F3F1EC]"
-        >
-          {showPassword ? 'Hide' : 'Show'}
-        </button>
-      </div>
+      <Input
+        label="Password"
+        type="password"
+        name="password"
+        autoComplete="current-password"
+        placeholder="Enter your password"
+        value={password}
+        onChange={(event) => {
+          const nextValue = event.target.value;
+          setPassword(nextValue);
+          handleFieldChange('password', nextValue, validateLoginPasswordField);
+        }}
+        onBlur={(event) =>
+          handleFieldBlur(
+            'password',
+            event.target.value,
+            validateLoginPasswordField
+          )
+        }
+        error={fieldErrors.password}
+      />
 
       <Button
         type="submit"

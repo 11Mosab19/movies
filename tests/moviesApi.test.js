@@ -232,6 +232,72 @@ test('moviesApi.getHome handles empty arrays cleanly', async () => {
   }
 });
 
+test('moviesApi.getHome handles null payload/fields safely and preserves backend section ordering', async () => {
+  const originalAdapter = api.defaults.adapter;
+
+  try {
+    api.defaults.adapter = async (config) => ({
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      data: {
+        popular_movies: null,
+        top_rated_movies: null,
+        upcoming_movies: null,
+        categories: null,
+      },
+      config,
+    });
+
+    const nullHome = await moviesApi.getHome();
+    assert.deepEqual(nullHome, {
+      popular_movies: [],
+      top_rated_movies: [],
+      upcoming_movies: [],
+      categories: [],
+    });
+
+    api.defaults.adapter = async (config) => ({
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      data: {
+        popular_movies: [
+          { id: 20, title: 'Zebra Film', internal_rating: 8.1, reviews_count: 50 },
+          { id: 10, title: 'Alpha Film', internal_rating: 9.0, reviews_count: 15 },
+        ],
+        top_rated_movies: [
+          { id: 30, title: 'Second Alphabetically', imdb_rating: 9.3 },
+          { id: 5, title: 'First Alphabetically', imdb_rating: 8.7 },
+        ],
+        upcoming_movies: [
+          { id: 40, title: 'Earlier Release', imdb_rating: null, internal_rating: 0 },
+          { id: 12, title: 'Later Release', imdb_rating: null, internal_rating: 0 },
+        ],
+        categories: ['Sci-Fi', 'Action', 'Drama'],
+      },
+      config,
+    });
+
+    const orderedHome = await moviesApi.getHome();
+    assert.deepEqual(
+      orderedHome.popular_movies.map((m) => m.id),
+      [20, 10]
+    );
+    assert.deepEqual(
+      orderedHome.top_rated_movies.map((m) => m.id),
+      [30, 5]
+    );
+    assert.deepEqual(
+      orderedHome.upcoming_movies.map((m) => m.id),
+      [40, 12]
+    );
+    assert.deepEqual(orderedHome.categories, ['Sci-Fi', 'Action', 'Drama']);
+  } finally {
+    api.defaults.adapter = originalAdapter;
+  }
+});
+
 test('moviesApi detail and legacy list endpoints encode params, preserve actor image_url, and handle Go null slices', async () => {
   const originalAdapter = api.defaults.adapter;
   const requestedUrls = [];
@@ -327,6 +393,288 @@ test('moviesApi detail and legacy list endpoints encode params, preserve actor i
       '/movies/top-rated',
       '/movies/upcoming',
     ]);
+  } finally {
+    api.defaults.adapter = originalAdapter;
+  }
+});
+
+test('moviesApi.createMovie, updateMovie, and deleteMovie send multipart FormData matching Go backend contracts', async () => {
+  const originalAdapter = api.defaults.adapter;
+  const calls = [];
+
+  try {
+    api.defaults.adapter = async (config) => {
+      calls.push({
+        method: config.method,
+        url: config.url,
+        data: config.data,
+        contentType:
+          typeof config.headers?.get === 'function'
+            ? config.headers.get('Content-Type')
+            : config.headers?.['Content-Type'],
+      });
+
+      if (config.method === 'post' && config.url === '/movies') {
+        assert.ok(config.data instanceof FormData);
+        assert.equal(config.data.get('title'), 'New Movie');
+        assert.equal(config.data.get('story_line'), 'Plot');
+        assert.equal(config.data.get('producer_name'), 'Studio One');
+        assert.equal(config.data.get('category'), 'Sci-Fi');
+        assert.equal(config.data.get('status'), 'upcoming');
+        assert.equal(config.data.get('release_date'), '2027-01-15');
+        assert.equal(config.data.get('imdb_rating'), null);
+        assert.equal(config.data.get('poster_url'), null);
+        assert.equal(config.data.get('image').name, 'poster.jpg');
+        return {
+          status: 201,
+          statusText: 'Created',
+          headers: new AxiosHeaders(),
+          data: '',
+          config,
+        };
+      }
+
+      if (config.method === 'patch' && config.url === '/movies/101') {
+        assert.ok(config.data instanceof FormData);
+        assert.equal(config.data.get('title'), 'Updated Title');
+        assert.equal(config.data.get('image'), null);
+        return {
+          status: 204,
+          statusText: 'No Content',
+          headers: new AxiosHeaders(),
+          data: '',
+          config,
+        };
+      }
+
+      if (config.method === 'delete' && config.url === '/movies/101') {
+        return {
+          status: 204,
+          statusText: 'No Content',
+          headers: new AxiosHeaders(),
+          data: '',
+          config,
+        };
+      }
+
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    const posterFile = new File(['img-bytes'], 'poster.jpg', {
+      type: 'image/jpeg',
+    });
+
+    const created = await moviesApi.createMovie({
+      title: 'New Movie',
+      story_line: 'Plot',
+      producer_name: 'Studio One',
+      category: 'Sci-Fi',
+      status: 'upcoming',
+      release_date: '2027-01-15',
+      imdb_rating: null,
+      image: posterFile,
+    });
+    assert.equal(created, null);
+
+    const updated = await moviesApi.updateMovie(101, {
+      title: 'Updated Title',
+    });
+    assert.equal(updated, null);
+
+    await moviesApi.deleteMovie(101);
+
+    assert.deepEqual(
+      calls.map((c) => ({
+        method: c.method,
+        url: c.url,
+        isFormData: c.data instanceof FormData,
+        contentType: c.contentType,
+      })),
+      [
+        {
+          method: 'post',
+          url: '/movies',
+          isFormData: true,
+          contentType: false,
+        },
+        {
+          method: 'patch',
+          url: '/movies/101',
+          isFormData: true,
+          contentType: false,
+        },
+        {
+          method: 'delete',
+          url: '/movies/101',
+          isFormData: false,
+          contentType: 'application/json',
+        },
+      ]
+    );
+  } finally {
+    api.defaults.adapter = originalAdapter;
+  }
+});
+
+test('moviesApi manages movie-actor relationships and resolves created movie ID cleanly', async () => {
+  const originalAdapter = api.defaults.adapter;
+
+  try {
+    const requests = [];
+    api.defaults.adapter = async (config) => {
+      requests.push({
+        method: config.method,
+        url: config.url,
+        params: config.params,
+        data:
+          typeof config.data === 'string'
+            ? JSON.parse(config.data)
+            : config.data,
+      });
+
+      if (config.method === 'post' && config.url === '/movies/10/actors') {
+        const body = JSON.parse(config.data);
+        if (body.actor_id === 99) {
+          const err = new Error('Conflict');
+          err.config = config;
+          err.response = {
+            status: 409,
+            data: { message: 'actor is already in movie' },
+            headers: new AxiosHeaders(),
+            config,
+          };
+          throw err;
+        }
+        return {
+          status: 201,
+          statusText: 'Created',
+          headers: new AxiosHeaders(),
+          data: '',
+          config,
+        };
+      }
+
+      if (config.method === 'patch' && config.url === '/movies/10/actors/7') {
+        return {
+          status: 204,
+          statusText: 'No Content',
+          headers: new AxiosHeaders(),
+          data: '',
+          config,
+        };
+      }
+
+      if (config.method === 'delete' && config.url === '/movies/10/actors/7') {
+        return {
+          status: 204,
+          statusText: 'No Content',
+          headers: new AxiosHeaders(),
+          data: '',
+          config,
+        };
+      }
+
+      if (config.method === 'post' && config.url === '/movies') {
+        return {
+          status: 201,
+          statusText: 'Created',
+          headers: new AxiosHeaders({ location: '/movies/88' }),
+          data: '',
+          config,
+        };
+      }
+
+      if (config.method === 'get' && config.url === '/movies') {
+        return {
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          data: {
+            movies: [
+              { id: 12, title: 'Inception II' },
+              { id: 88, title: 'Inception' },
+            ],
+            pagination: { page: 1, limit: 50, total: 2, total_pages: 1 },
+          },
+          config,
+        };
+      }
+
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    // Add actor with character name and without optional character name
+    await moviesApi.addActorToMovie(10, {
+      actor_id: 7,
+      role: 'star',
+      character_name: 'Dom Cobb',
+    });
+    await moviesApi.addActorToMovie(10, {
+      actor_id: 8,
+      role: 'guest',
+      character_name: '   ',
+    });
+
+    // Conflict surfaces backend message
+    await assert.rejects(
+      () =>
+        moviesApi.addActorToMovie(10, {
+          actor_id: 99,
+          role: 'star',
+        }),
+      (err) => err.userMessage === 'actor is already in movie'
+    );
+
+    // Update role + character_name, and allow explicit empty character_name to clear to NULL
+    await moviesApi.updateMovieActor(10, 7, {
+      role: 'guest',
+      character_name: 'Mal',
+    });
+    await moviesApi.updateMovieActor(10, 7, { character_name: '' });
+    await assert.rejects(
+      () => moviesApi.updateMovieActor(10, 7, {}),
+      /Provide at least one field/
+    );
+
+    // Remove actor from movie
+    await moviesApi.removeActorFromMovie(10, 7);
+
+    // Location header fallback & resolveMovieIdByTitle
+    const posterFile = new File(['bytes'], 'poster.jpg', {
+      type: 'image/jpeg',
+    });
+    const createdWithLoc = await moviesApi.createMovie({
+      title: 'Inception',
+      story_line: 'Dreams',
+      producer_name: 'Emma Thomas',
+      category: 'Sci-Fi',
+      status: 'released',
+      release_date: '2010-07-16',
+      image: posterFile,
+    });
+    assert.equal(createdWithLoc?.id, 88);
+
+    const resolvedId = await moviesApi.resolveMovieIdByTitle('Inception');
+    assert.equal(resolvedId, 88);
+
+    assert.deepEqual(requests[0].data, {
+      actor_id: 7,
+      role: 'star',
+      character_name: 'Dom Cobb',
+    });
+    assert.deepEqual(requests[1].data, {
+      actor_id: 8,
+      role: 'guest',
+    });
+    assert.deepEqual(requests[3].data, {
+      role: 'guest',
+      character_name: 'Mal',
+    });
+    assert.deepEqual(requests[4].data, {
+      character_name: '',
+    });
+    assert.equal(requests[5].method, 'delete');
+    assert.equal(requests[5].url, '/movies/10/actors/7');
   } finally {
     api.defaults.adapter = originalAdapter;
   }

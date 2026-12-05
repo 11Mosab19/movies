@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../shared/components/Button.jsx';
 import { ErrorMessage } from '../../../shared/components/ErrorMessage.jsx';
@@ -6,6 +6,16 @@ import { Input } from '../../../shared/components/Input.jsx';
 import { ROUTES } from '../../../shared/utils/constants.js';
 import { extractErrorMessage } from '../../../shared/utils/formatters.js';
 import { useAuth } from '../hooks/useAuth.js';
+import {
+  applyFieldBlurValidation,
+  applyFieldChangeValidation,
+  updateFieldErrorMap,
+  validateConfirmPasswordField,
+  validateEmailField,
+  validateFullNameField,
+  validateRegisterForm,
+  validateRegisterPasswordField,
+} from '../utils/authValidation.js';
 
 export function RegisterForm() {
   const { register } = useAuth();
@@ -15,35 +25,59 @@ export function RegisterForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [touched, setTouched] = useState({});
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
-  const validate = () => {
-    const nextErrors = {};
-    if (!name.trim()) {
-      nextErrors.name = 'Name is required.';
-    }
-    if (!email.trim()) {
-      nextErrors.email = 'Email is required.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      nextErrors.email = 'Enter a valid email address.';
-    }
-    if (password.length < 8 || password.length > 72) {
-      nextErrors.password = 'Password must be between 8 and 72 characters.';
-    }
-    if (confirmPassword !== password) {
-      nextErrors.confirmPassword = 'Passwords do not match.';
-    }
-    setFieldErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+  const handleFieldChange = (field, validateField) => {
+    setFieldErrors((prev) =>
+      applyFieldChangeValidation({
+        touched,
+        errors: prev,
+        field,
+        validateField,
+      })
+    );
+  };
+
+  const handleFieldBlur = (field, validateField) => {
+    setTouched((prevTouched) =>
+      applyFieldBlurValidation({
+        touched: prevTouched,
+        errors: fieldErrors,
+        field,
+        validateField,
+      }).touched
+    );
+    setFieldErrors((prevErrors) =>
+      updateFieldErrorMap(prevErrors, field, validateField())
+    );
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setSubmitError('');
-    if (!validate()) return;
+    if (submitLockRef.current || isSubmitting) return;
 
+    setSubmitError('');
+    setTouched({
+      name: true,
+      email: true,
+      password: true,
+      confirmPassword: true,
+    });
+
+    const { errors, isValid } = validateRegisterForm({
+      name,
+      email,
+      password,
+      confirmPassword,
+    });
+    setFieldErrors(errors);
+    if (!isValid) return;
+
+    submitLockRef.current = true;
     setIsSubmitting(true);
     try {
       const normalizedEmail = email.trim();
@@ -70,6 +104,7 @@ export function RegisterForm() {
         extractErrorMessage(error, 'Could not create your account.')
       );
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -81,13 +116,22 @@ export function RegisterForm() {
       )}
 
       <Input
-        label="Full name"
+        label="Full Name"
         type="text"
         name="name"
         autoComplete="name"
-        placeholder="Nadia Hassan"
+        placeholder="Your name"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          const nextName = event.target.value;
+          setName(nextName);
+          handleFieldChange('name', () => validateFullNameField(nextName));
+        }}
+        onBlur={(event) =>
+          handleFieldBlur('name', () =>
+            validateFullNameField(event.target.value)
+          )
+        }
         error={fieldErrors.name}
       />
 
@@ -98,7 +142,16 @@ export function RegisterForm() {
         autoComplete="email"
         placeholder="you@example.com"
         value={email}
-        onChange={(event) => setEmail(event.target.value)}
+        onChange={(event) => {
+          const nextEmail = event.target.value;
+          setEmail(nextEmail);
+          handleFieldChange('email', () => validateEmailField(nextEmail));
+        }}
+        onBlur={(event) =>
+          handleFieldBlur('email', () =>
+            validateEmailField(event.target.value)
+          )
+        }
         error={fieldErrors.email}
       />
 
@@ -109,7 +162,31 @@ export function RegisterForm() {
         autoComplete="new-password"
         placeholder="At least 8 characters"
         value={password}
-        onChange={(event) => setPassword(event.target.value)}
+        onChange={(event) => {
+          const nextPassword = event.target.value;
+          setPassword(nextPassword);
+          setFieldErrors((prev) => {
+            let nextErrors = applyFieldChangeValidation({
+              touched,
+              errors: prev,
+              field: 'password',
+              validateField: () => validateRegisterPasswordField(nextPassword),
+            });
+            nextErrors = applyFieldChangeValidation({
+              touched,
+              errors: nextErrors,
+              field: 'confirmPassword',
+              validateField: () =>
+                validateConfirmPasswordField(confirmPassword, nextPassword),
+            });
+            return nextErrors;
+          });
+        }}
+        onBlur={(event) =>
+          handleFieldBlur('password', () =>
+            validateRegisterPasswordField(event.target.value)
+          )
+        }
         error={fieldErrors.password}
       />
 
@@ -120,7 +197,18 @@ export function RegisterForm() {
         autoComplete="new-password"
         placeholder="Repeat your password"
         value={confirmPassword}
-        onChange={(event) => setConfirmPassword(event.target.value)}
+        onChange={(event) => {
+          const nextConfirm = event.target.value;
+          setConfirmPassword(nextConfirm);
+          handleFieldChange('confirmPassword', () =>
+            validateConfirmPasswordField(nextConfirm, password)
+          );
+        }}
+        onBlur={(event) =>
+          handleFieldBlur('confirmPassword', () =>
+            validateConfirmPasswordField(event.target.value, password)
+          )
+        }
         error={fieldErrors.confirmPassword}
       />
 
