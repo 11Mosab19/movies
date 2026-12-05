@@ -1,0 +1,29 @@
+# ScreenLog Frontend (movies-frontend) — Requirements
+# Note: Node.js projects manage and install dependencies via package.json
+# and package-lock.json. Run `npm install` to install all packages below.
+
+# =========================
+# Runtime & System Requirements
+# =========================
+# Node.js: ^20.19.0 || >=22.12.0 (required by vite, @vitejs/plugin-react, and oxlint)
+# npm: Included with Node.js
+# Backend API: Running ScreenLog REST API (default: http://localhost:8080)
+
+# =========================
+# Production Dependencies
+# =========================
+@tailwindcss/vite==4.3.5       # package.json: ^4.3.5
+axios==1.21.1                  # package.json: ^1.21.1
+react==19.3.1                  # package.json: ^19.3.1
+react-dom==19.3.1              # package.json: ^19.3.1
+react-router-dom==7.18.7       # package.json: ^7.18.7
+tailwindcss==4.3.5             # package.json: ^4.3.5
+
+# =========================
+# Development Dependencies
+# =========================
+@types/react==19.3.3           # package.json: ^19.3.0
+@types/react-dom==19.3.0       # package.json: ^19.3.0
+@vitejs/plugin-react==6.3.0    # package.json: ^6.1.2
+oxlint==1.95.0                 # package.json: ^1.90.0
+vite==8.3.8                    # package.json: ^8.3.6
