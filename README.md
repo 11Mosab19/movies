@@ -2,7 +2,7 @@
 
 A RESTful backend API for a movie catalog, actor filmography, user reviews, and personal watchlist platform built with **Go**, **Gin**, **PostgreSQL**, **JWT + Refresh Token Rotation**, and **Cloudinary**.
 
-> For a detailed bilingual (Arabic / English) Software Requirements Specification covering system prerequisites, functional requirements, non-functional requirements, data rules, and security requirements, see [REQUIREMENTS.md](./REQUIREMENTS.md).
+> For a concise summary of runtime prerequisites and Go module dependencies, see [requirements.txt](./requirements.txt).
 
 ---
 
@@ -105,7 +105,7 @@ movies-backend/
 ├── main.go          # Application composition root, DI wiring, server & cleanup worker
 ├── main_test.go     # Compile-time interface satisfaction checks & timeout tests
 ├── README.md        # Project documentation
-└── REQUIREMENTS.md  # Bilingual SRS, prerequisites, and dependency specification
+└── requirements.txt # Runtime prerequisites and direct Go module dependencies
 ```
 
 ---

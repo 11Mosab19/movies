@@ -1,0 +1,23 @@
+# Movies Backend API (movies-backend) — Requirements
+# Note: Go projects manage and install dependencies via go.mod
+# and go.sum. Run `go mod download` to install all packages below.
+
+# =========================
+# Runtime & System Requirements
+# =========================
+# Go: >=1.26.3 (declared in go.mod; verified on Go 1.27.4)
+# PostgreSQL: >=13 (requires TIMESTAMPTZ, ENUM, and gen_random_uuid())
+# Cloudinary: Active account configured via CLOUDINARY_URL
+# Network Port: 8080 available (default HTTP server address: :8080)
+# Migration Runner (optional): golang-migrate or psql (for migrations/001..006)
+
+# =========================
+# Direct Dependencies
+# =========================
+github.com/cloudinary/cloudinary-go/v2==2.16.1   # go.mod: v2.16.1
+github.com/gin-gonic/gin==1.12.0                 # go.mod: v1.12.0
+github.com/golang-jwt/jwt/v5==5.3.1              # go.mod: v5.3.1
+github.com/google/uuid==1.5.0                    # go.mod: v1.5.0
+github.com/jackc/pgx/v5==5.11.0                  # go.mod: v5.11.0
+github.com/joho/godotenv==1.5.1                  # go.mod: v1.5.1
+golang.org/x/crypto==0.58.0                      # go.mod: v0.58.0
